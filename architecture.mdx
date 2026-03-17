@@ -1,0 +1,168 @@
+---
+title: "Architecture"
+description: "How Ubik's reactive microservices are structured and communicate"
+---
+
+## Overview
+
+Ubik Backend is a reactive microservices system built on **Spring WebFlux** and **Spring Cloud Gateway**. All services are written in Java 17, use R2DBC for non-blocking database access, and expose REST APIs that return `Mono` or `Flux` reactive types.
+
+The system consists of five microservices and one API gateway. All external traffic enters through the gateway on port `8080`. The gateway validates the JWT, injects user identity headers, and routes the request to the appropriate downstream service.
+
+## Services
+
+| Service | Port | Responsibility |
+|---|---|---|
+| **Gateway** | 8080 | Routes requests, validates JWT, injects `X-User-Id`, `X-User-Username`, `X-User-Role` headers |
+| **User Management** | 8081 | Registration, login, password reset, user profiles |
+| **Motel Management** | 8083 | Motels, rooms, services, reservations, admin approval workflow |
+| **Notification Service** | 8084 | Email delivery via SMTP / JavaMail |
+| **Payment Service** | 8085 | MercadoPago OAuth, payment creation, webhooks, refunds |
+
+<CardGroup cols={2}>
+  <Card title="Gateway" icon="shield-halved">
+    Central entry point. Validates JWTs using the shared secret and enriches requests with user identity headers before forwarding them. Exposes gateway metrics at `/actuator/gateway`.
+  </Card>
+  <Card title="User Management" icon="users">
+    Handles the full authentication lifecycle: registration, login (returns JWT), role-based test endpoints, and email-based password reset via a token flow.
+  </Card>
+  <Card title="Motel Management" icon="building">
+    Manages the motel catalogue, room inventory, ancillary services, and reservation records. Admin routes require approval before a motel is publicly visible.
+  </Card>
+  <Card title="Notification Service" icon="envelope">
+    Stateless email dispatcher. Consumed internally by User Management (password reset) and Payment Service (booking confirmations). Requires only SMTP credentials.
+  </Card>
+  <Card title="Payment Service" icon="credit-card">
+    Integrates with MercadoPago for OAuth authorization, payment preference creation, webhook processing, and refunds. Applies a configurable platform fee (`MP_FEE_PERCENT`).
+  </Card>
+</CardGroup>
+
+## Request flow
+
+Every authenticated request follows this path:
+
+```
+Client
+  │
+  ▼
+Gateway :8080
+  │  1. Match route predicate
+  │  2. Validate JWT signature and expiry
+  │  3. Extract claims → inject X-User-Id, X-User-Username, X-User-Role headers
+  │
+  ▼
+Microservice (8081 / 8083 / 8084 / 8085)
+  │  4. Read injected headers (no re-validation needed)
+  │  5. Execute business logic via Mono/Flux pipeline
+  │  6. Query MySQL over R2DBC (non-blocking)
+  │
+  ▼
+Response returned to client
+```
+
+Public endpoints (e.g. `POST /api/auth/register`, `GET /api/motels/**`) bypass JWT validation. The gateway routes them directly to the appropriate service without injecting user headers.
+
+## Gateway routing rules
+
+The gateway matches routes in declaration order. Route priority is critical: motel authenticated routes must be declared **before** the catch-all `GET /api/auth/**` rule that forwards to User Management, otherwise those requests would be incorrectly proxied to the wrong service.
+
+```yaml
+spring:
+  cloud:
+    gateway:
+      routes:
+        # 1. Exact path — most specific (no path variable)
+        - id: motel-management-my-motels
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/auth/motels/my-motels
+
+        # 2. Path with variable — less specific
+        - id: motel-management-auth-motels-userid
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/auth/motels/{userId}
+
+        # 3. User Management catch-all (MUST come after motel auth routes)
+        - id: userManagement-auth
+          uri: http://usermanagement-service:8081
+          predicates:
+            - Path=/api/auth/**
+
+        # 4. User profiles
+        - id: userManagement-profile
+          uri: http://usermanagement-service:8081
+          predicates:
+            - Path=/api/user/**
+
+        # 5. Notifications
+        - id: notificationService
+          uri: http://notificationService:8084
+          predicates:
+            - Path=/api/notifications/**
+
+        # 6–9. Motel Management public routes
+        - id: motel-management-motels    # /api/motels/**
+        - id: motel-management-rooms     # /api/rooms/**
+        - id: motel-management-services  # /api/services/**
+        - id: motel-reservations         # /api/reservations/**
+
+        # 10. Payment Service
+        - id: payment-service
+          uri: http://payment-service:8085
+          predicates:
+            - Path=/api/payments/**
+```
+
+<Warning>
+  If you add a new route that starts with `/api/auth/`, declare it **before** the `userManagement-auth` catch-all rule. Placing it after means the gateway will forward the request to User Management instead of the intended service.
+</Warning>
+
+## Inter-service communication
+
+Services do not call each other directly through the gateway. Internal service-to-service calls use the Docker Compose service names as hostnames over the shared `ubik-network` bridge network:
+
+- `payment-service` → `motel-management-service:8083` (validate reservation before charging)
+- `payment-service` → `notification-service:8084` (send confirmation email after successful payment)
+- `usermanagement-service` → `notification-service:8084` (send password-reset email)
+
+<Note>
+  The `payment-service` declares `depends_on` health checks for both `motel-management-service` and `notification-service`, ensuring those services are ready before payments can be processed.
+</Note>
+
+## Database architecture
+
+All stateful services share a single **MySQL** database server (local or Azure Flexible Server) but use separate schemas or table namespaces. Connections are made over **R2DBC** (`r2dbc:mysql://`) to keep the entire I/O pipeline non-blocking.
+
+| Service | Connects to DB |
+|---|---|
+| User Management | Yes — users, roles, password-reset tokens |
+| Motel Management | Yes — motels, rooms, services, reservations |
+| Payment Service | Yes — payment records, OAuth tokens |
+| Notification Service | No — stateless, no persistence |
+| Gateway | No — stateless JWT validation only |
+
+All three data services consume the same `SPRING_R2DBC_URL`, `SPRING_R2DBC_USERNAME`, and `SPRING_R2DBC_PASSWORD` environment variables.
+
+## Reactive programming model
+
+Every service is built on **Spring WebFlux** and follows the Project Reactor model:
+
+- **`Mono<T>`** — a pipeline that emits zero or one item (used for single-record reads and writes)
+- **`Flux<T>`** — a pipeline that emits zero or many items (used for list queries)
+- **Non-blocking I/O** — R2DBC for database access; `WebClient` for outbound HTTP calls
+- **Error handling** — errors propagate as signals in the reactive stream and are handled with operators such as `onErrorResume` and `onErrorReturn`
+
+Controllers return reactive types directly. Spring WebFlux subscribes to the publisher and writes the response when the stream completes:
+
+```java
+@PostMapping("/register")
+@ResponseStatus(HttpStatus.CREATED)
+public Mono<String> register(@Valid @RequestBody RegisterRequest request) {
+    return userUseCase.register(request);
+}
+```
+
+<Tip>
+  Because all I/O is non-blocking, each service can handle many concurrent requests on a small thread pool. The default `JAVA_OPTS` sets `-Xmx512m -Xms256m` per container, keeping the total footprint manageable on a single host.
+</Tip>

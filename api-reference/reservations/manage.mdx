@@ -1,0 +1,343 @@
+---
+title: "Manage reservations"
+description: "Query, update, confirm, cancel, and complete reservations"
+---
+
+<Note>
+  Endpoints marked as requiring authentication need a valid JWT token passed as `Authorization: Bearer <token>`.
+</Note>
+
+## Reservation lifecycle
+
+```
+PENDING ──► CONFIRMED ──► CHECKED_IN ──► CHECKED_OUT
+   │              │
+   └──────────────┴──────────────────────► CANCELLED
+```
+
+A reservation starts in `PENDING` state. It can be confirmed, then checked in, then checked out. A reservation in `PENDING` or `CONFIRMED` state can be cancelled at any time. Only cancelled reservations can be deleted.
+
+---
+
+## GET /api/reservations/{id}
+
+<Badge color="blue">GET</Badge> `/api/reservations/{id}`
+
+Returns a single reservation by its numeric ID.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The unique numeric ID of the reservation.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with a `ReservationResponse` object.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations/42
+```
+
+```json
+{
+  "id": 42,
+  "roomId": 7,
+  "userId": 15,
+  "checkInDate": "2024-12-01T14:00:00",
+  "checkOutDate": "2024-12-03T11:00:00",
+  "status": "CONFIRMED",
+  "totalPrice": 180.00,
+  "specialRequests": "Late check-in, please",
+  "confirmationCode": "UBK-20241201-0042",
+  "createdAt": "2024-11-20T10:05:00",
+  "updatedAt": "2024-11-21T09:00:00"
+}
+```
+
+---
+
+## GET /api/reservations
+
+<Badge color="blue">GET</Badge> `/api/reservations`
+
+Returns all reservations in the system.
+
+### Response
+
+Returns `200 OK` with an array of `ReservationResponse` objects.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations
+```
+
+---
+
+## GET /api/reservations/room/{roomId}
+
+<Badge color="blue">GET</Badge> `/api/reservations/room/{roomId}`
+
+Returns all reservations associated with a specific room.
+
+### Path parameters
+
+<ParamField path="roomId" type="number" required>
+  The numeric ID of the room.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with an array of `ReservationResponse` objects.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations/room/7
+```
+
+---
+
+## GET /api/reservations/user/{userId}
+
+<Badge color="blue">GET</Badge> `/api/reservations/user/{userId}`
+
+Returns all reservations associated with a specific user.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  The numeric ID of the user.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with an array of `ReservationResponse` objects.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations/user/15
+```
+
+---
+
+## GET /api/reservations/room/{roomId}/active
+
+<Badge color="blue">GET</Badge> `/api/reservations/room/{roomId}/active`
+
+Returns all active reservations for a room. Active reservations are those in `PENDING`, `CONFIRMED`, or `CHECKED_IN` state (not `CHECKED_OUT` or `CANCELLED`).
+
+### Path parameters
+
+<ParamField path="roomId" type="number" required>
+  The numeric ID of the room.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with an array of `ReservationResponse` objects.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations/room/7/active
+```
+
+---
+
+## GET /api/reservations/status/{status}
+
+<Badge color="blue">GET</Badge> `/api/reservations/status/{status}`
+
+Returns all reservations that match a given status.
+
+### Path parameters
+
+<ParamField path="status" type="string" required>
+  One of: `PENDING`, `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`, `CANCELLED`. The value is case-insensitive.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with an array of `ReservationResponse` objects, or a `400 Bad Request` error if the status value is not recognized.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/reservations/status/CONFIRMED
+```
+
+---
+
+## PUT /api/reservations/{id}
+
+<Badge color="yellow">PUT</Badge> `/api/reservations/{id}`
+
+Updates the dates, price, and special requests of an existing reservation. Authentication required.
+
+<Warning>
+  The `confirmationCode` is immutable and cannot be changed through this endpoint.
+</Warning>
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation to update.
+</ParamField>
+
+### Request body
+
+<ParamField body="checkInDate" type="string" required>
+  Updated check-in datetime in ISO 8601 format. Must be a future datetime.
+</ParamField>
+
+<ParamField body="checkOutDate" type="string" required>
+  Updated check-out datetime in ISO 8601 format. Must be a future datetime.
+</ParamField>
+
+<ParamField body="totalPrice" type="number" required>
+  Updated total price. Must be greater than zero.
+</ParamField>
+
+<ParamField body="specialRequests" type="string">
+  Updated special requests. Maximum 500 characters.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `ReservationResponse` object.
+
+```bash
+curl --request PUT \
+  --url https://api.ubik.com/api/reservations/42 \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "checkInDate": "2024-12-02T15:00:00",
+    "checkOutDate": "2024-12-04T11:00:00",
+    "totalPrice": 200.00,
+    "specialRequests": "High floor preferred"
+  }'
+```
+
+---
+
+## PATCH /api/reservations/{id}/confirm
+
+<Badge color="green">PATCH</Badge> `/api/reservations/{id}/confirm`
+
+Confirms a reservation, transitioning its status from `PENDING` to `CONFIRMED`. Authentication required.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation to confirm.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `ReservationResponse` object.
+
+```bash
+curl --request PATCH \
+  --url https://api.ubik.com/api/reservations/42/confirm \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## PATCH /api/reservations/{id}/cancel
+
+<Badge color="red">PATCH</Badge> `/api/reservations/{id}/cancel`
+
+Cancels a reservation, transitioning its status to `CANCELLED`. Authentication required. Only `PENDING` or `CONFIRMED` reservations can be cancelled.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation to cancel.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `ReservationResponse` object.
+
+```bash
+curl --request PATCH \
+  --url https://api.ubik.com/api/reservations/42/cancel \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## PATCH /api/reservations/{id}/checkin
+
+<Badge color="green">PATCH</Badge> `/api/reservations/{id}/checkin`
+
+Marks a reservation as checked in, transitioning its status from `CONFIRMED` to `CHECKED_IN`. Authentication required.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `ReservationResponse` object.
+
+```bash
+curl --request PATCH \
+  --url https://api.ubik.com/api/reservations/42/checkin \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## PATCH /api/reservations/{id}/checkout
+
+<Badge color="green">PATCH</Badge> `/api/reservations/{id}/checkout`
+
+Marks a reservation as checked out, transitioning its status from `CHECKED_IN` to `CHECKED_OUT`. Authentication required.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `ReservationResponse` object.
+
+```bash
+curl --request PATCH \
+  --url https://api.ubik.com/api/reservations/42/checkout \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## DELETE /api/reservations/{id}
+
+<Badge color="red">DELETE</Badge> `/api/reservations/{id}`
+
+Permanently deletes a reservation. Authentication required.
+
+<Warning>
+  Only reservations in `CANCELLED` status can be deleted. Attempting to delete a reservation in any other status will result in an error.
+</Warning>
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the reservation to delete.
+</ParamField>
+
+### Response
+
+Returns `204 No Content` on success.
+
+```bash
+curl --request DELETE \
+  --url https://api.ubik.com/api/reservations/42 \
+  --header 'Authorization: Bearer <token>'
+```

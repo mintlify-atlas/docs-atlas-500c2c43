@@ -1,0 +1,110 @@
+---
+title: Register
+description: Create a new user account
+---
+
+Create a new user account by sending a `POST` request to `/api/auth/register`. On success, the endpoint returns a signed JWT token you can use immediately to authenticate subsequent requests.
+
+## Endpoint
+
+```
+POST /api/auth/register
+```
+
+This is a public route — no authorization header is required.
+
+## Request body
+
+<ParamField body="username" type="string" required>
+  The account username. Must be between 3 and 50 characters.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The account password. Must be at least 8 characters.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  A valid email address. Used for password reset notifications.
+</ParamField>
+
+<ParamField body="roleId" type="number" required>
+  The numeric role ID to assign to the account. Accepted values are defined by the `ROLE_ID_*` environment variables. Can be sent as a number or as a numeric string.
+</ParamField>
+
+<ParamField body="anonymous" type="boolean" required>
+  Whether the user prefers to browse anonymously.
+</ParamField>
+
+<ParamField body="phoneNumber" type="string">
+  Contact phone number. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  User's longitude coordinate. Must be between `-180` and `180`.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  User's latitude coordinate. Must be between `-90` and `90`.
+</ParamField>
+
+<ParamField body="birthDate" type="string">
+  Date of birth in `YYYY-MM-DD` format. Must be a date in the past.
+</ParamField>
+
+## Response
+
+Returns `201 Created` with a JWT token string as the response body.
+
+<ResponseField name="(body)" type="string" required>
+  A signed JWT token. Use this as the `Bearer` token in subsequent authenticated requests.
+</ResponseField>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:8080/api/auth/register \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "username": "janedoe",
+    "password": "securePass1",
+    "email": "jane@example.com",
+    "roleId": 1,
+    "anonymous": false,
+    "phoneNumber": "+1234567890",
+    "birthDate": "1990-06-15"
+  }'
+```
+
+```json Response (201 Created)
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqYW5lZG9lIiwidXNlcklkIjoxMjMsInJvbGUiOiIxIiwiaWF0IjoxNzE2MDAwMDAwLCJleHAiOjE3MTYwODY0MDB9.exampleSignature"
+```
+
+</CodeGroup>
+
+## Validation rules
+
+| Field | Rule |
+|---|---|
+| `username` | Required, 3–50 characters |
+| `password` | Required, minimum 8 characters |
+| `email` | Required, must be a valid email address |
+| `roleId` | Required, must be a valid role ID |
+| `anonymous` | Required |
+| `phoneNumber` | Optional, maximum 20 characters |
+| `longitude` | Optional, -180 to 180 |
+| `latitude` | Optional, -90 to 90 |
+| `birthDate` | Optional, must be in the past (`YYYY-MM-DD`) |
+
+## Error cases
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | Validation failed (missing required field, invalid format, or constraint violation) |
+| `400 Bad Request` | Username or email already registered |
+
+<Warning>
+The response body for errors is a plain string beginning with `Error` followed by the exception message. Clients should check the HTTP status code rather than parsing the body format.
+</Warning>

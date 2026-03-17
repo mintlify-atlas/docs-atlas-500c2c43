@@ -1,0 +1,217 @@
+---
+title: 'Manage services'
+description: 'Create services and associate them with rooms'
+---
+
+<Warning>
+All endpoints on this page require authentication. Include both `X-User-Username` and `X-User-Role` headers in every request. Requests missing either header return a `500` error.
+</Warning>
+
+## POST /api/services
+
+Creates a new service.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role (e.g. `ADMIN`, `OWNER`), forwarded by the API gateway.
+</ParamField>
+
+**Request body**
+
+<ParamField body="name" type="string" required>
+  Display name of the service. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description of the service. Maximum 255 characters.
+</ParamField>
+
+<ParamField body="icon" type="string">
+  Icon identifier for the service (e.g. `"wifi"`, `"bath"`). Maximum 50 characters.
+</ParamField>
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/services \
+  --header 'Content-Type: application/json' \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN' \
+  --data '{
+    "name": "Parking",
+    "description": "Private parking space included",
+    "icon": "parking"
+  }'
+```
+
+**Response** `201 Created` — the created [ServiceResponse](/api-reference/services/list#serviceresponse-schema)
+
+```json
+{
+  "id": 7,
+  "name": "Parking",
+  "description": "Private parking space included",
+  "icon": "parking",
+  "createdAt": "2024-06-15T14:22:00"
+}
+```
+
+---
+
+## PUT /api/services/\{id\}
+
+Updates an existing service.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the service to update.
+</ParamField>
+
+**Request body**
+
+<ParamField body="name" type="string" required>
+  Updated display name. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description. Maximum 255 characters.
+</ParamField>
+
+<ParamField body="icon" type="string">
+  Updated icon identifier. Maximum 50 characters.
+</ParamField>
+
+```bash
+curl --request PUT \
+  --url https://api.ubik.com/api/services/7 \
+  --header 'Content-Type: application/json' \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN' \
+  --data '{
+    "name": "Covered Parking",
+    "description": "Covered private parking space included",
+    "icon": "parking"
+  }'
+```
+
+**Response** `200 OK` — the updated [ServiceResponse](/api-reference/services/list#serviceresponse-schema)
+
+---
+
+## DELETE /api/services/\{id\}
+
+Permanently deletes a service.
+
+<Warning>Deleting a service does not automatically remove it from rooms that reference it. Disassociate the service from all rooms first using `DELETE /api/services/room/{roomId}/service/{serviceId}`.</Warning>
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the service to delete.
+</ParamField>
+
+```bash
+curl --request DELETE \
+  --url https://api.ubik.com/api/services/7 \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN'
+```
+
+**Response** `204 No Content` — empty body on success
+
+---
+
+## POST /api/services/room/\{roomId\}/service/\{serviceId\}
+
+Associates an existing service with a room.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="roomId" type="number" required>
+  The unique identifier of the room.
+</ParamField>
+
+<ParamField path="serviceId" type="number" required>
+  The unique identifier of the service to associate.
+</ParamField>
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/services/room/42/service/7 \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN'
+```
+
+**Response** `201 Created` — empty body on success
+
+<Tip>After associating a service, it will appear in the `serviceIds` array returned by `GET /api/rooms/{id}`.</Tip>
+
+---
+
+## DELETE /api/services/room/\{roomId\}/service/\{serviceId\}
+
+Removes the association between a service and a room. The service itself is not deleted.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="roomId" type="number" required>
+  The unique identifier of the room.
+</ParamField>
+
+<ParamField path="serviceId" type="number" required>
+  The unique identifier of the service to disassociate.
+</ParamField>
+
+```bash
+curl --request DELETE \
+  --url https://api.ubik.com/api/services/room/42/service/7 \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN'
+```
+
+**Response** `204 No Content` — empty body on success

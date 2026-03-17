@@ -1,0 +1,283 @@
+---
+title: "Admin motel management"
+description: "Admin-only endpoints for motel approval workflow"
+---
+
+These endpoints are reserved for users with the **Admin** role. They provide full visibility into the motel registry and control over the approval workflow.
+
+<Warning>
+  All endpoints under `/api/admin/motels` require the Admin role. Requests from non-admin users return `403 Forbidden`. Unauthenticated requests return `401 Unauthorized`.
+</Warning>
+
+## Approval workflow
+
+Every motel starts as `PENDING` when first submitted and must pass through an admin review before going live.
+
+```
+PENDING  ──►  UNDER_REVIEW  ──►  APPROVED
+                              └──►  REJECTED
+```
+
+| Status | Description |
+|---|---|
+| `PENDING` | Newly submitted, awaiting admin action |
+| `UNDER_REVIEW` | Admin has opened the listing for review |
+| `APPROVED` | Listing is live and visible to guests |
+| `REJECTED` | Listing was declined; a rejection reason is stored |
+
+<Tip>
+  Before a motel can be approved, it must have complete legal information: `rues`, `rnt`, `ownerDocumentType`, `ownerDocumentNumber`, and `ownerFullName` must all be present. Approving an incomplete motel returns `422 Unprocessable Entity`.
+</Tip>
+
+---
+
+## GET /api/admin/motels/pending
+
+Returns all motels with `PENDING` or `UNDER_REVIEW` status. Use this as your primary queue for items that need attention.
+
+**Response** — `200 OK` — Array of [MotelResponse](/api-reference/motels/list#motelresponse-schema) objects.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/admin/motels/pending \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+---
+
+## GET /api/admin/motels
+
+Returns all motels. Optionally filter by a specific approval status.
+
+### Query parameters
+
+<ParamField query="status" type="string">
+  Filter results to a specific approval status. One of `PENDING`, `UNDER_REVIEW`, `APPROVED`, `REJECTED`. Omit to return all motels. Invalid values return `400 Bad Request`.
+</ParamField>
+
+**Response** — `200 OK` — Array of [MotelResponse](/api-reference/motels/list#motelresponse-schema) objects.
+
+```bash cURL
+curl --request GET \
+  --url 'https://api.example.com/api/admin/motels?status=APPROVED' \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+---
+
+## GET /api/admin/motels/\{id\}
+
+Returns the full details of a single motel, including legal information and approval history.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel.
+</ParamField>
+
+**Response** — `200 OK` — A single [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/admin/motels/42 \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+---
+
+## GET /api/admin/motels/statistics
+
+Returns aggregate counts across all motels, broken down by approval status. Useful for dashboard displays.
+
+**Response** — `200 OK` — An [ApprovalStatisticsResponse](#approvalstatisticsresponse-schema) object.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/admin/motels/statistics \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+```json Response
+{
+  "totalMotels": 150,
+  "pendingApproval": 12,
+  "underReview": 3,
+  "approved": 130,
+  "rejected": 5,
+  "withIncompleteLegalInfo": 8
+}
+```
+
+---
+
+## POST /api/admin/motels/\{id\}/approve
+
+Approves a motel, setting its status to `APPROVED`. The motel must have complete legal information. Approving an already-approved motel returns `409 Conflict`.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel to approve.
+</ParamField>
+
+### Request body
+
+The request body is optional.
+
+<ParamField body="comments" type="string">
+  Optional admin notes about the approval decision. Maximum 500 characters.
+</ParamField>
+
+**Response** — `200 OK` — An [ApprovalOperationResponse](#approvaloperationresponse-schema) object.
+
+```bash cURL
+curl --request POST \
+  --url https://api.example.com/api/admin/motels/42/approve \
+  --header 'Authorization: Bearer <admin-token>' \
+  --header 'Content-Type: application/json' \
+  --data '{"comments": "All documents verified."}'
+```
+
+```json Response
+{
+  "motelId": 42,
+  "motelName": "Motel El Prado",
+  "previousStatus": "UNDER_REVIEW",
+  "newStatus": "APPROVED",
+  "message": "Motel aprobado exitosamente",
+  "operationDate": "2024-06-20T11:15:00",
+  "performedByUserId": 1
+}
+```
+
+---
+
+## POST /api/admin/motels/\{id\}/reject
+
+Rejects a motel, setting its status to `REJECTED`. A rejection reason is required. Rejecting an already-rejected motel returns `409 Conflict`.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel to reject.
+</ParamField>
+
+### Request body
+
+<ParamField body="reason" type="string" required>
+  Explanation for the rejection. Between 10 and 1000 characters. This is stored on the motel and visible to the property owner.
+</ParamField>
+
+**Response** — `200 OK` — An [ApprovalOperationResponse](#approvaloperationresponse-schema) object.
+
+```bash cURL
+curl --request POST \
+  --url https://api.example.com/api/admin/motels/42/reject \
+  --header 'Authorization: Bearer <admin-token>' \
+  --header 'Content-Type: application/json' \
+  --data '{"reason": "The RNT document provided has expired. Please resubmit with a valid registration."}'
+```
+
+```json Response
+{
+  "motelId": 42,
+  "motelName": "Motel El Prado",
+  "previousStatus": "UNDER_REVIEW",
+  "newStatus": "REJECTED",
+  "message": "Motel rechazado: The RNT document provided has expired. Please resubmit with a valid registration.",
+  "operationDate": "2024-06-20T11:30:00",
+  "performedByUserId": 1
+}
+```
+
+---
+
+## PATCH /api/admin/motels/\{id\}/review
+
+Moves a motel to `UNDER_REVIEW` status, signalling that an admin has started reviewing it. Patching an already-under-review motel returns `409 Conflict`.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel to put under review.
+</ParamField>
+
+**Response** — `200 OK` — An [ApprovalOperationResponse](#approvaloperationresponse-schema) object.
+
+```bash cURL
+curl --request PATCH \
+  --url https://api.example.com/api/admin/motels/42/review \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+```json Response
+{
+  "motelId": 42,
+  "motelName": "Motel El Prado",
+  "previousStatus": "PENDING",
+  "newStatus": "UNDER_REVIEW",
+  "message": "Motel puesto en revisión",
+  "operationDate": "2024-06-20T10:00:00",
+  "performedByUserId": 1
+}
+```
+
+---
+
+## ApprovalOperationResponse schema
+
+<ResponseField name="motelId" type="number">
+  ID of the motel affected by the operation.
+</ResponseField>
+
+<ResponseField name="motelName" type="string">
+  Name of the motel at the time of the operation.
+</ResponseField>
+
+<ResponseField name="previousStatus" type="string">
+  Approval status before the operation (e.g. `"PENDING"`).
+</ResponseField>
+
+<ResponseField name="newStatus" type="string">
+  Approval status after the operation (e.g. `"APPROVED"`).
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable summary of the operation outcome.
+</ResponseField>
+
+<ResponseField name="operationDate" type="string">
+  ISO 8601 datetime when the operation was performed.
+</ResponseField>
+
+<ResponseField name="performedByUserId" type="number">
+  ID of the admin user who performed the operation.
+</ResponseField>
+
+---
+
+## ApprovalStatisticsResponse schema
+
+<ResponseField name="totalMotels" type="number">
+  Total number of motels in the system.
+</ResponseField>
+
+<ResponseField name="pendingApproval" type="number">
+  Number of motels with `PENDING` status.
+</ResponseField>
+
+<ResponseField name="underReview" type="number">
+  Number of motels with `UNDER_REVIEW` status.
+</ResponseField>
+
+<ResponseField name="approved" type="number">
+  Number of motels with `APPROVED` status.
+</ResponseField>
+
+<ResponseField name="rejected" type="number">
+  Number of motels with `REJECTED` status.
+</ResponseField>
+
+<ResponseField name="withIncompleteLegalInfo" type="number">
+  Number of motels missing one or more required legal fields (`rues`, `rnt`, `ownerDocumentType`, `ownerDocumentNumber`, `ownerFullName`). These cannot be approved until corrected.
+</ResponseField>

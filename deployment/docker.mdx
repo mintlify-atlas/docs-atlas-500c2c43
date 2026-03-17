@@ -1,0 +1,164 @@
+---
+title: "Docker deployment"
+description: "Deploy the Ubik backend using Docker Compose"
+---
+
+The Ubik backend ships as six Docker images — one per microservice plus the API Gateway — orchestrated by a single `docker-compose.yml` in the `microreactivo` directory. All services share a private bridge network (`ubik-network`) and expose health endpoints over HTTP.
+
+## Prerequisites
+
+- **Docker Engine** 24.0 or later
+- **Docker Compose** v2 (included with Docker Desktop)
+- A **MySQL-compatible database** — the compose file is designed for Azure Database for MySQL Flexible Server but any reachable MySQL 8 instance works
+- A `.env` file in the `microreactivo` directory with all required variables (see [Environment variables](/deployment/environment-variables))
+
+## Deployment procedure
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/ubik-back/ubik-backend.git
+    cd ubik-backend/microservicios/microreactivo
+    ```
+  </Step>
+
+  <Step title="Create the .env file">
+    Copy the template from the [Environment variables](/deployment/environment-variables) page and fill in your values:
+
+    ```bash
+    cp .env.example .env
+    # Edit .env with your database URL, secrets, and API keys
+    ```
+
+    <Warning>
+      Never commit `.env` to version control. It contains database credentials, JWT secrets, and third-party API keys.
+    </Warning>
+  </Step>
+
+  <Step title="Build all images">
+    Run the following command from the `microreactivo` directory. Maven compiles each module inside its build stage container, so no local JDK is required.
+
+    ```bash
+    docker-compose build
+    ```
+
+    Each service uses a two-stage Dockerfile: a `maven:3.9.6-eclipse-temurin-17-alpine` build stage compiles only the relevant Maven module with `-pl <module> -am`, and a lean `eclipse-temurin:17-jre-alpine` runtime stage runs the packaged JAR.
+
+    <Tip>
+      Add `--no-cache` to force a clean rebuild if you encounter stale layer issues:
+      ```bash
+      docker-compose build --no-cache
+      ```
+    </Tip>
+  </Step>
+
+  <Step title="Start all services">
+    ```bash
+    docker-compose up -d
+    ```
+
+    Docker Compose respects the `depends_on` startup order defined in `docker-compose.yml`. The gateway starts only after the three upstream services it depends on are healthy.
+  </Step>
+
+  <Step title="Verify health">
+    Check that all containers reached a healthy state:
+
+    ```bash
+    docker-compose ps
+    ```
+
+    All six services should show `healthy` in the Status column within approximately two minutes of startup.
+  </Step>
+</Steps>
+
+## Service startup order
+
+The `depends_on` configuration in `docker-compose.yml` enforces the following startup order:
+
+| Service | Starts after |
+|---|---|
+| `usermanagement-service` | _(no dependencies — starts immediately)_ |
+| `motel-management-service` | _(no dependencies — starts immediately)_ |
+| `notification-service` | _(no dependencies — starts immediately)_ |
+| `payment-service` | `motel-management-service` healthy, `notification-service` healthy |
+| `gateway` | `usermanagement-service` healthy, `motel-management-service` healthy, `notification-service` healthy |
+
+<Note>
+  The gateway has a `start_period` of 90 seconds, giving it the longest window to pass its first health check. If you see the gateway repeatedly restarting, the upstream services may still be initializing.
+</Note>
+
+## Health checks
+
+Every service defines a Docker health check that polls its Spring Boot Actuator endpoint using `wget`:
+
+```yaml
+healthcheck:
+  test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:<port>/actuator/health"]
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 60s  # 90s for the gateway
+```
+
+Health check endpoints for each service:
+
+| Service | Endpoint |
+|---|---|
+| Gateway | `http://localhost:8080/actuator/health` |
+| User Management | `http://localhost:8081/actuator/health` |
+| Motel Management | `http://localhost:8083/actuator/health` |
+| Notification Service | `http://localhost:8084/actuator/health` |
+| Payment Service | `http://localhost:8085/actuator/health` |
+
+You can poll these directly from the host:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+## Memory configuration
+
+Every service sets the same JVM heap limits via `JAVA_OPTS`:
+
+```yaml
+JAVA_OPTS: "-Xmx512m -Xms256m"
+```
+
+This caps each service at 512 MB maximum heap with a 256 MB initial allocation. Adjust these values in `.env` or directly in `docker-compose.yml` when deploying to hosts with different memory constraints.
+
+## Viewing logs
+
+Stream logs for a specific service:
+
+```bash
+docker-compose logs -f gateway
+docker-compose logs -f usermanagement-service
+docker-compose logs -f motel-management-service
+docker-compose logs -f notification-service
+docker-compose logs -f payment-service
+```
+
+Stream all services at once:
+
+```bash
+docker-compose logs -f
+```
+
+## Stopping the stack
+
+```bash
+# Stop and remove containers (preserves images)
+docker-compose down
+
+# Stop, remove containers, and delete named volumes
+docker-compose down -v
+```
+
+<CardGroup cols={2}>
+  <Card title="Environment variables" icon="gear" href="/deployment/environment-variables">
+    Complete reference for all required and optional environment variables
+  </Card>
+  <Card title="Azure deployment" icon="cloud" href="/deployment/azure">
+    Deploy the stack on an Azure VM with Azure MySQL Flexible Server
+  </Card>
+</CardGroup>

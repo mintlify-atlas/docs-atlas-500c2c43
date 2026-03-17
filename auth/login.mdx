@@ -1,0 +1,79 @@
+---
+title: Login
+description: Authenticate and receive a JWT token
+---
+
+Authenticate an existing account by sending a `POST` request to `/api/auth/login`. On success, the endpoint returns a signed JWT token.
+
+## Endpoint
+
+```
+POST /api/auth/login
+```
+
+This is a public route — no authorization header is required.
+
+## Request body
+
+<ParamField body="username" type="string" required>
+  The account username.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The account password.
+</ParamField>
+
+## Response
+
+Returns `200 OK` with a JWT token string as the response body.
+
+<ResponseField name="(body)" type="string" required>
+  A signed JWT token. Include this in the `Authorization` header of subsequent authenticated requests.
+</ResponseField>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:8080/api/auth/login \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "username": "janedoe",
+    "password": "securePass1"
+  }'
+```
+
+```json Response (200 OK)
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqYW5lZG9lIiwidXNlcklkIjoxMjMsInJvbGUiOiIxIiwiaWF0IjoxNzE2MDAwMDAwLCJleHAiOjE3MTYwODY0MDB9.exampleSignature"
+```
+
+</CodeGroup>
+
+## Using the token
+
+Once you have a JWT token, include it in the `Authorization` header of every request to a protected endpoint.
+
+```bash
+curl --request GET \
+  --url http://localhost:8080/api/user \
+  --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+```
+
+The gateway validates the token, extracts user identity, and forwards `X-User-Id`, `X-User-Username`, and `X-User-Role` headers to the downstream microservice. See [JWT tokens](/auth/jwt) for details on what these headers contain.
+
+<Tip>
+Store the token securely. In browser-based clients, prefer `httpOnly` cookies or secure storage over `localStorage` to reduce XSS exposure.
+</Tip>
+
+## Error cases
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | Missing `username` or `password` field |
+| `400 Bad Request` | Invalid credentials (username not found or password incorrect) |
+
+<Warning>
+Failed login attempts return `400 Bad Request` with a plain-string error body. The response does not distinguish between "user not found" and "wrong password" to avoid user enumeration.
+</Warning>

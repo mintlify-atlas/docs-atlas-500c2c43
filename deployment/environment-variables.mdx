@@ -1,0 +1,152 @@
+---
+title: "Environment variables"
+description: "All required environment variables for each microservice"
+---
+
+All services are configured exclusively through environment variables. In a local Docker Compose deployment, place these in a `.env` file in the `microreactivo` directory. In a production Azure deployment, inject them through your VM's environment or a secrets manager.
+
+<Warning>
+  Variables marked **required** have no default value. The service will fail to start if they are not set.
+</Warning>
+
+## Gateway (port 8080)
+
+The gateway validates JWT tokens, enforces role-based access, and routes requests to downstream services.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | | `docker` | Active Spring profile |
+| `JWT_SECRET` | Yes | — | Shared secret used to sign and verify JWT tokens. Must match the value set in User Management. |
+| `JWT_EXPIRATION` | | `86400000` | Token expiry in milliseconds (default: 24 hours) |
+| `ROLE_ID_ADMIN` | Yes | — | Database ID of the admin role |
+| `ROLE_ID_PROPERTY_OWNER` | Yes | — | Database ID of the property owner role |
+| `ROLE_ID_USER` | Yes | — | Database ID of the regular user role |
+| `JAVA_OPTS` | | `-Xmx512m -Xms256m` | JVM heap settings |
+
+## User Management (port 8081)
+
+Handles registration, login, password reset, and user profile management.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | | `docker` | Active Spring profile |
+| `SPRING_R2DBC_URL` | Yes | — | R2DBC connection URL for the MySQL database |
+| `SPRING_R2DBC_USERNAME` | Yes | — | Database username |
+| `SPRING_R2DBC_PASSWORD` | Yes | — | Database password |
+| `JWT_SECRET` | Yes | — | Shared JWT signing secret. Must match the gateway value. |
+| `JWT_EXPIRATION` | | `86400000` | Token expiry in milliseconds |
+| `JAVA_OPTS` | | `-Xmx512m -Xms256m` | JVM heap settings |
+
+## Motel Management (port 8083)
+
+Manages motel listings, rooms, services, reservations, and the admin approval workflow. Requires Cloudinary for image uploads.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | | `docker` | Active Spring profile |
+| `SPRING_R2DBC_URL` | Yes | — | R2DBC connection URL for the MySQL database |
+| `SPRING_R2DBC_USERNAME` | Yes | — | Database username |
+| `SPRING_R2DBC_PASSWORD` | Yes | — | Database password |
+| `CLOUDINARY_CLOUD_NAME` | Yes | — | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Yes | — | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Yes | — | Cloudinary API secret |
+| `ROLE_ID_ADMIN` | Yes | — | Database ID of the admin role |
+| `ROLE_ID_PROPERTY_OWNER` | Yes | — | Database ID of the property owner role |
+| `ROLE_ID_USER` | Yes | — | Database ID of the regular user role |
+| `JAVA_OPTS` | | `-Xmx512m -Xms256m` | JVM heap settings |
+
+## Notification Service (port 8084)
+
+Sends transactional emails via SMTP. Only needs mail credentials — it has no database of its own.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | | `docker` | Active Spring profile |
+| `MAIL_USERNAME` | Yes | — | SMTP account username (usually a full email address) |
+| `MAIL_PASSWORD` | Yes | — | SMTP account password or app password |
+| `JAVA_OPTS` | | `-Xmx512m -Xms256m` | JVM heap settings |
+
+<Note>
+  When using Gmail, generate an **App Password** rather than using your account password. Standard password authentication is blocked for programmatic access.
+</Note>
+
+## Payment Service (port 8085)
+
+Handles MercadoPago OAuth account linking, payment creation, webhook confirmation, and fee processing.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | | `docker` | Active Spring profile |
+| `SPRING_R2DBC_URL` | Yes | — | R2DBC connection URL for the MySQL database |
+| `SPRING_R2DBC_USERNAME` | Yes | — | Database username |
+| `SPRING_R2DBC_PASSWORD` | Yes | — | Database password |
+| `MERCADOPAGO_ACCESS_TOKEN` | Yes | — | MercadoPago platform access token |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Yes | — | Secret used to verify incoming webhook signatures |
+| `MERCADOPAGO_CLIENT_ID` | Yes | — | MercadoPago OAuth application client ID |
+| `MERCADOPAGO_CLIENT_SECRET` | Yes | — | MercadoPago OAuth application client secret |
+| `MERCADOPAGO_REDIRECT_URI` | Yes | — | OAuth callback URL registered in your MercadoPago application |
+| `MP_FEE_PERCENT` | | `10` | Platform fee percentage deducted from each payment |
+| `JAVA_OPTS` | | `-Xmx512m -Xms256m` | JVM heap settings |
+
+## .env file template
+
+Create this file at `microservicios/microreactivo/.env` before running `docker-compose up`.
+
+```bash
+# ============================================================
+# DATABASE (Azure MySQL Flexible Server or local MySQL 8)
+# ============================================================
+SPRING_R2DBC_URL=r2dbc:mysql://<host>:3306/<database>?sslMode=REQUIRED
+SPRING_R2DBC_USERNAME=<db-username>
+SPRING_R2DBC_PASSWORD=<db-password>
+
+# ============================================================
+# JWT
+# ============================================================
+JWT_SECRET=<long-random-base64-string>
+JWT_EXPIRATION=86400000
+
+# ============================================================
+# ROLE IDs (from the roles table in your database)
+# ============================================================
+ROLE_ID_ADMIN=1
+ROLE_ID_PROPERTY_OWNER=2
+ROLE_ID_USER=3
+
+# ============================================================
+# CLOUDINARY
+# ============================================================
+CLOUDINARY_CLOUD_NAME=<your-cloud-name>
+CLOUDINARY_API_KEY=<your-api-key>
+CLOUDINARY_API_SECRET=<your-api-secret>
+
+# ============================================================
+# MAIL (SMTP)
+# ============================================================
+MAIL_USERNAME=<your-email@example.com>
+MAIL_PASSWORD=<smtp-password-or-app-password>
+
+# ============================================================
+# MERCADOPAGO
+# ============================================================
+MERCADOPAGO_ACCESS_TOKEN=<your-access-token>
+MERCADOPAGO_WEBHOOK_SECRET=<your-webhook-secret>
+MERCADOPAGO_CLIENT_ID=<your-client-id>
+MERCADOPAGO_CLIENT_SECRET=<your-client-secret>
+MERCADOPAGO_REDIRECT_URI=https://<your-domain>/api/payments/oauth/callback
+MP_FEE_PERCENT=10
+
+# ============================================================
+# JVM (optional — defaults shown)
+# ============================================================
+# JAVA_OPTS=-Xmx512m -Xms256m
+```
+
+<CardGroup cols={2}>
+  <Card title="Docker deployment" icon="docker" href="/deployment/docker">
+    Build and run the full stack with Docker Compose
+  </Card>
+  <Card title="Azure deployment" icon="cloud" href="/deployment/azure">
+    Configure Azure MySQL Flexible Server and autostart on an Azure VM
+  </Card>
+</CardGroup>

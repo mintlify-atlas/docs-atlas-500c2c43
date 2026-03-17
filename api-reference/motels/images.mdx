@@ -1,0 +1,281 @@
+---
+title: "Motel images"
+description: "Upload and manage motel images via Cloudinary"
+---
+
+Ubik Backend stores motel images on [Cloudinary](https://cloudinary.com). The service provides two sets of endpoints: standalone image upload/delete operations under `/api/images`, and composite motel+image operations under `/api/motels` that create or update a motel and its images in a single request.
+
+## Cloudinary configuration
+
+The following environment variables must be set for image operations to work:
+
+| Variable | Description |
+|---|---|
+| `CLOUDINARY_CLOUD_NAME` | Your Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | API key from the Cloudinary dashboard |
+| `CLOUDINARY_API_SECRET` | API secret from the Cloudinary dashboard |
+
+<Warning>
+  Never expose `CLOUDINARY_API_SECRET` in client-side code or public repositories. It must only be set on the server.
+</Warning>
+
+---
+
+## POST /api/images/upload
+
+Uploads a single image to Cloudinary and returns its public URL.
+
+**Content-Type:** `multipart/form-data`
+
+**Response** — `201 Created` — An [ImageUploadResponse](#imageuploadresponse-schema) object.
+
+### Form fields
+
+<ParamField body="file" type="file" required>
+  The image file to upload.
+</ParamField>
+
+<ParamField query="folder" type="string" default="general">
+  Target folder in Cloudinary. Use `motels` to group motel cover images or `rooms` for room photos.
+</ParamField>
+
+```bash cURL
+curl --request POST \
+  --url 'https://api.example.com/api/images/upload?folder=motels' \
+  --header 'Authorization: Bearer <token>' \
+  --form 'file=@/path/to/image.jpg'
+```
+
+```json Response 201
+{
+  "url": "https://res.cloudinary.com/your-cloud/image/upload/motels/abc123.jpg",
+  "message": "Imagen subida exitosamente"
+}
+```
+
+---
+
+## POST /api/images/upload-multiple
+
+Uploads multiple images to Cloudinary in a single request and returns all public URLs.
+
+**Content-Type:** `multipart/form-data`
+
+**Response** — `201 Created` — A [MultipleImageUploadResponse](#multipleimageuploadresponse-schema) object.
+
+### Form fields
+
+<ParamField body="files" type="file[]" required>
+  Array of image files to upload. Use repeated `files` form fields or a multi-file input.
+</ParamField>
+
+<ParamField query="folder" type="string" default="general">
+  Target folder in Cloudinary (e.g. `motels`, `rooms`).
+</ParamField>
+
+```bash cURL
+curl --request POST \
+  --url 'https://api.example.com/api/images/upload-multiple?folder=motels' \
+  --header 'Authorization: Bearer <token>' \
+  --form 'files=@/path/to/image1.jpg' \
+  --form 'files=@/path/to/image2.jpg'
+```
+
+```json Response 201
+{
+  "urls": [
+    "https://res.cloudinary.com/your-cloud/image/upload/motels/abc123.jpg",
+    "https://res.cloudinary.com/your-cloud/image/upload/motels/def456.jpg"
+  ],
+  "message": "2 imágenes subidas exitosamente"
+}
+```
+
+---
+
+## DELETE /api/images
+
+Deletes a single image from Cloudinary using its full URL. The service extracts the `publicId` from the URL before deletion.
+
+**Response** — `204 No Content` — Empty body on success.
+
+### Query parameters
+
+<ParamField query="imageUrl" type="string" required>
+  The full public Cloudinary URL of the image to delete (e.g. `https://res.cloudinary.com/your-cloud/image/upload/motels/abc123.jpg`).
+</ParamField>
+
+```bash cURL
+curl --request DELETE \
+  --url 'https://api.example.com/api/images?imageUrl=https%3A%2F%2Fres.cloudinary.com%2Fyour-cloud%2Fimage%2Fupload%2Fmotels%2Fabc123.jpg' \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## POST /api/motels/with-images
+
+Creates a new motel and uploads its images in a single multipart request. The `propertyId` is resolved from the authenticated user's identity — the value in `motelData` is ignored.
+
+**Content-Type:** `multipart/form-data`
+
+**Response** — `201 Created` — A [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+### Form fields
+
+<ParamField body="motelData" type="object" required>
+  JSON object with motel fields. Use the same fields as [POST /api/motels](/api-reference/motels/manage#post-apimotels).
+
+  <Expandable title="properties">
+    <ResponseField name="name" type="string">
+      Motel name. Required, 3–100 characters.
+    </ResponseField>
+    <ResponseField name="address" type="string">
+      Street address. Required, max 255 characters.
+    </ResponseField>
+    <ResponseField name="city" type="string">
+      City. Required, max 100 characters.
+    </ResponseField>
+    <ResponseField name="rues" type="string">
+      RUES number. Required.
+    </ResponseField>
+    <ResponseField name="rnt" type="string">
+      RNT number. Required.
+    </ResponseField>
+    <ResponseField name="ownerDocumentType" type="string">
+      Document type: `CC`, `NIT`, `CE`, or `PASAPORTE`. Required.
+    </ResponseField>
+    <ResponseField name="ownerDocumentNumber" type="string">
+      Document number. Required.
+    </ResponseField>
+    <ResponseField name="ownerFullName" type="string">
+      Owner full name. Required.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="images" type="file[]" required>
+  One or more image files to upload and associate with the motel.
+</ParamField>
+
+```bash cURL
+curl --request POST \
+  --url https://api.example.com/api/motels/with-images \
+  --header 'Authorization: Bearer <token>' \
+  --form 'motelData={"name":"Motel El Prado","address":"Calle 45 # 12-34","city":"Bogotá","rues":"REG-001-2024","rnt":"RNT-COL-789","ownerDocumentType":"CC","ownerDocumentNumber":"80123456","ownerFullName":"Carlos Rodríguez"}' \
+  --form 'images=@/path/to/photo1.jpg' \
+  --form 'images=@/path/to/photo2.jpg'
+```
+
+---
+
+## POST /api/motels/\{id\}/images
+
+Adds additional images to an existing motel without replacing the current image list.
+
+**Content-Type:** `multipart/form-data`
+
+**Response** — `200 OK` — The updated [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel.
+</ParamField>
+
+### Form fields
+
+<ParamField body="images" type="file[]" required>
+  Image files to upload and append to the motel's image list.
+</ParamField>
+
+```bash cURL
+curl --request POST \
+  --url https://api.example.com/api/motels/42/images \
+  --header 'Authorization: Bearer <token>' \
+  --form 'images=@/path/to/new-photo.jpg'
+```
+
+---
+
+## PUT /api/motels/\{id\}/with-images
+
+Updates an existing motel's data and replaces all its images in a single request. The `images` part is optional — omit it to update motel data only.
+
+**Content-Type:** `multipart/form-data`
+
+**Response** — `200 OK` — The updated [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel to update.
+</ParamField>
+
+### Form fields
+
+<ParamField body="motelData" type="object" required>
+  JSON object with updated motel fields (same structure as `POST /api/motels/with-images`).
+</ParamField>
+
+<ParamField body="images" type="file[]">
+  Replacement image files. When provided, all previous images are replaced. When omitted, images remain unchanged.
+</ParamField>
+
+```bash cURL
+curl --request PUT \
+  --url https://api.example.com/api/motels/42/with-images \
+  --header 'Authorization: Bearer <token>' \
+  --form 'motelData={"name":"Motel El Prado Renovado","address":"Calle 45 # 12-34","city":"Bogotá","rues":"REG-001-2024","rnt":"RNT-COL-789","ownerDocumentType":"CC","ownerDocumentNumber":"80123456","ownerFullName":"Carlos Rodríguez"}' \
+  --form 'images=@/path/to/new-photo.jpg'
+```
+
+---
+
+## DELETE /api/motels/\{id\}/images
+
+Removes specific images from a motel by URL and deletes them from Cloudinary. Other images on the motel are unaffected.
+
+**Response** — `200 OK` — The updated [MotelResponse](/api-reference/motels/list#motelresponse-schema) object with the removed images absent from `imageUrls`.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Numeric ID of the motel.
+</ParamField>
+
+### Request body
+
+A JSON array of full Cloudinary image URLs to remove.
+
+```bash cURL
+curl --request DELETE \
+  --url https://api.example.com/api/motels/42/images \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '["https://res.cloudinary.com/your-cloud/image/upload/motels/abc123.jpg"]'
+```
+
+---
+
+## ImageUploadResponse schema
+
+<ResponseField name="url" type="string">
+  Full public Cloudinary URL of the uploaded image.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Confirmation message (e.g. `"Imagen subida exitosamente"`).
+</ResponseField>
+
+---
+
+## MultipleImageUploadResponse schema
+
+<ResponseField name="urls" type="string[]">
+  Array of public Cloudinary URLs, one per successfully uploaded file.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Confirmation message including the count of uploaded files (e.g. `"2 imágenes subidas exitosamente"`).
+</ResponseField>

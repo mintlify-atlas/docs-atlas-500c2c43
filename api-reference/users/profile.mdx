@@ -1,0 +1,218 @@
+---
+title: "User profile"
+description: "Retrieve and manage the authenticated user's profile"
+---
+
+<Note>
+  All endpoints in this group require a valid JWT token passed as `Authorization: Bearer <token>`. The API gateway extracts the username from the token and forwards it to this service via the `X-User-Username` header automatically — you do not need to set this header yourself.
+</Note>
+
+---
+
+## GET /api/user
+
+<Badge color="blue">GET</Badge> `/api/user`
+
+Returns the profile of the currently authenticated user.
+
+### Response
+
+Returns `200 OK` with a `UserProfileResponse` object, or `404 Not Found` if the user does not exist.
+
+<ResponseField name="id" type="number">
+  Unique numeric identifier for the user.
+</ResponseField>
+
+<ResponseField name="username" type="string">
+  The user's unique username.
+</ResponseField>
+
+<ResponseField name="email" type="string">
+  The user's email address.
+</ResponseField>
+
+<ResponseField name="phoneNumber" type="string">
+  The user's phone number, if set.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 datetime when the account was created (e.g. `"2024-03-01T12:00:00"`). 
+</ResponseField>
+
+<ResponseField name="anonymous" type="boolean">
+  Whether the user's profile is displayed anonymously.
+</ResponseField>
+
+<ResponseField name="roleId" type="number">
+  The ID of the role assigned to the user.
+</ResponseField>
+
+<ResponseField name="longitude" type="number">
+  The user's geographic longitude, if set.
+</ResponseField>
+
+<ResponseField name="latitude" type="number">
+  The user's geographic latitude, if set.
+</ResponseField>
+
+<ResponseField name="birthDate" type="string">
+  The user's date of birth in `YYYY-MM-DD` format, if set.
+</ResponseField>
+
+<ResponseField name="age" type="number">
+  The user's computed age in years, if birth date is set.
+</ResponseField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/user \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json
+{
+  "id": 42,
+  "username": "jdoe",
+  "email": "jdoe@example.com",
+  "phoneNumber": "+1234567890",
+  "createdAt": "2024-01-15T09:30:00",
+  "anonymous": false,
+  "roleId": 2,
+  "longitude": -73.935242,
+  "latitude": 40.730610,
+  "birthDate": "1990-05-15",
+  "age": 35
+}
+```
+
+---
+
+## GET /api/user/{id}
+
+<Badge color="blue">GET</Badge> `/api/user/{id}`
+
+Returns a user profile by its numeric ID.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The unique numeric ID of the user to retrieve.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with a `UserProfileResponse` object, or `404 Not Found` if no user with that ID exists.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/user/42 \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json
+{
+  "id": 42,
+  "username": "jdoe",
+  "email": "jdoe@example.com",
+  "phoneNumber": "+1234567890",
+  "createdAt": "2024-01-15T09:30:00",
+  "anonymous": false,
+  "roleId": 2,
+  "longitude": -73.935242,
+  "latitude": 40.730610,
+  "birthDate": "1990-05-15",
+  "age": 35
+}
+```
+
+---
+
+## PUT /api/user
+
+<Badge color="yellow">PUT</Badge> `/api/user`
+
+Updates the profile of the currently authenticated user. All fields are optional; only the fields provided will be updated.
+
+### Request body
+
+<ParamField body="phoneNumber" type="string">
+  New phone number. Must not exceed 20 characters.
+</ParamField>
+
+<ParamField body="anonymous" type="boolean">
+  Set whether the profile should be displayed anonymously.
+</ParamField>
+
+<ParamField body="email" type="string">
+  New email address. Must be a valid email format.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Updated geographic longitude. Must be between -180 and 180.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Updated geographic latitude. Must be between -90 and 90.
+</ParamField>
+
+<ParamField body="birthDate" type="string">
+  Updated date of birth in `YYYY-MM-DD` format. Must be a past date.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated `UserProfileResponse` object, or `404 Not Found` if the user does not exist.
+
+```bash
+curl --request PUT \
+  --url https://api.ubik.com/api/user \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "email": "newemail@example.com",
+    "phoneNumber": "+9876543210",
+    "anonymous": true,
+    "longitude": -0.127758,
+    "latitude": 51.507351,
+    "birthDate": "1990-05-15"
+  }'
+```
+
+```json
+{
+  "id": 42,
+  "username": "jdoe",
+  "email": "newemail@example.com",
+  "phoneNumber": "+9876543210",
+  "createdAt": "2024-01-15T09:30:00",
+  "anonymous": true,
+  "roleId": 2,
+  "longitude": -0.127758,
+  "latitude": 51.507351,
+  "birthDate": "1990-05-15",
+  "age": 35
+}
+```
+
+---
+
+## DELETE /api/user
+
+<Badge color="red">DELETE</Badge> `/api/user`
+
+Permanently deletes the authenticated user's account.
+
+<Warning>
+  This action is irreversible. The account and all associated data will be deleted.
+</Warning>
+
+### Response
+
+- `204 No Content` — account was successfully deleted.
+- `404 Not Found` — no account was found for the authenticated user.
+
+```bash
+curl --request DELETE \
+  --url https://api.ubik.com/api/user \
+  --header 'Authorization: Bearer <token>'
+```

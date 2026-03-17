@@ -1,0 +1,297 @@
+---
+title: "Create a payment"
+description: "Create a MercadoPago payment preference and process payments"
+---
+
+Payments in Ubik Backend use the MercadoPago marketplace model. When a user creates a payment, the service generates a MercadoPago preference tied to the motel's linked account and returns an `init_point` URL where the user completes the transaction.
+
+## Payment flow
+
+<Steps>
+  <Step title="Create a preference">
+    Your client calls `POST /api/payments` with the reservation details. The service fetches the motel's MercadoPago access token and creates a payment preference on MercadoPago.
+  </Step>
+  <Step title="Redirect the user">
+    The response includes an `init_point` URL. Redirect the user to this URL to complete payment on MercadoPago's hosted checkout page.
+  </Step>
+  <Step title="MercadoPago sends a webhook">
+    After the user pays (or the payment is rejected), MercadoPago calls `POST /api/payments/webhook` with the result.
+  </Step>
+  <Step title="Status is updated">
+    The service fetches the payment details from MercadoPago, updates the internal payment record, and triggers downstream actions (reservation confirmation, email notification).
+  </Step>
+</Steps>
+
+<Info>
+  The `X-User-Id` header is injected by the API gateway from the user's JWT. Clients do not set this header directly.
+</Info>
+
+---
+
+## POST /api/payments
+
+Creates a MercadoPago payment preference for a reservation. Returns `201 Created`.
+
+### Request headers
+
+<ParamField header="X-User-Id" type="string" required>
+  Internal user ID, injected by the API gateway from the authenticated JWT. Requests without this header are rejected with `401 Unauthorized`.
+</ParamField>
+
+### Request body
+
+<ParamField body="reservationId" type="number" required>
+  ID of the reservation this payment is for.
+</ParamField>
+
+<ParamField body="amount" type="number" required>
+  Payment amount. Must be greater than 0.
+</ParamField>
+
+<ParamField body="currency" type="string" default="COP">
+  ISO 4217 currency code. Defaults to `COP` if omitted.
+</ParamField>
+
+### Response — 201 Created
+
+Returns a `PaymentResponse` object.
+
+<ResponseField name="id" type="number" required>
+  Internal payment ID.
+</ResponseField>
+
+<ResponseField name="reservationId" type="number" required>
+  ID of the associated reservation.
+</ResponseField>
+
+<ResponseField name="userId" type="number" required>
+  ID of the user who initiated the payment.
+</ResponseField>
+
+<ResponseField name="amount" type="number" required>
+  Payment amount.
+</ResponseField>
+
+<ResponseField name="currency" type="string" required>
+  Currency code (e.g., `COP`).
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Payment status. One of `PENDING`, `APPROVED`, `REJECTED`, `REFUNDED`, `CANCELLED`.
+</ResponseField>
+
+<ResponseField name="initPoint" type="string">
+  MercadoPago-hosted checkout URL. Redirect the user here to complete payment. Present only on newly created payments.
+</ResponseField>
+
+<ResponseField name="mercadoPagoPaymentId" type="string">
+  MercadoPago's own payment ID, populated after the webhook is received.
+</ResponseField>
+
+<ResponseField name="failureReason" type="string">
+  Human-readable reason for rejection. Populated when `status` is `REJECTED`.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string" required>
+  ISO 8601 timestamp of when the payment record was created.
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string" required>
+  ISO 8601 timestamp of the last status update.
+</ResponseField>
+
+<RequestExample>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain/api/payments \
+  --header 'Content-Type: application/json' \
+  --header 'Authorization: Bearer <token>' \
+  --data '{
+    "reservationId": 42,
+    "amount": 150000,
+    "currency": "COP"
+  }'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 201
+{
+  "id": 101,
+  "reservationId": 42,
+  "userId": 7,
+  "amount": 150000,
+  "currency": "COP",
+  "status": "PENDING",
+  "initPoint": "https://www.mercadopago.com.co/checkout/v1/redirect?pref_id=123456789-abc",
+  "mercadoPagoPaymentId": null,
+  "failureReason": null,
+  "createdAt": "2026-03-17T10:00:00",
+  "updatedAt": "2026-03-17T10:00:00"
+}
+```
+
+</ResponseExample>
+
+<Warning>
+  The motel referenced by the reservation must have a linked MercadoPago account before a payment can be created. If not, the request fails. See [MercadoPago OAuth](/api-reference/payments/oauth) to link an account.
+</Warning>
+
+---
+
+## GET /api/payments/{id}
+
+Returns a single payment record by its internal ID.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Internal payment ID.
+</ParamField>
+
+### Request headers
+
+<ParamField header="X-User-Id" type="string" required>
+  Injected by the API gateway. Required for authentication.
+</ParamField>
+
+### Response — 200 OK
+
+Returns a `PaymentResponse` object. See the schema above.
+
+<RequestExample>
+
+```bash cURL
+curl --request GET \
+  --url https://your-domain/api/payments/101 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</RequestExample>
+
+---
+
+## GET /api/payments/reservation/{reservationId}
+
+Returns all payments associated with a reservation.
+
+### Path parameters
+
+<ParamField path="reservationId" type="number" required>
+  ID of the reservation.
+</ParamField>
+
+### Request headers
+
+<ParamField header="X-User-Id" type="string" required>
+  Injected by the API gateway. Required for authentication.
+</ParamField>
+
+### Response — 200 OK
+
+Returns an array of `PaymentResponse` objects.
+
+<RequestExample>
+
+```bash cURL
+curl --request GET \
+  --url https://your-domain/api/payments/reservation/42 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</RequestExample>
+
+---
+
+## GET /api/payments/user/{userId}
+
+Returns all payments made by a user.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user.
+</ParamField>
+
+### Request headers
+
+<ParamField header="X-User-Id" type="string" required>
+  Injected by the API gateway. Required for authentication.
+</ParamField>
+
+### Response — 200 OK
+
+Returns an array of `PaymentResponse` objects.
+
+<RequestExample>
+
+```bash cURL
+curl --request GET \
+  --url https://your-domain/api/payments/user/7 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</RequestExample>
+
+---
+
+## POST /api/payments/{id}/refund
+
+Refunds an approved payment. This calls MercadoPago's refund API and updates the internal payment status to `REFUNDED`. The associated reservation is also cancelled.
+
+<Warning>
+  Only payments with status `APPROVED` can be refunded. Attempting to refund a payment in any other state returns a `400` error.
+</Warning>
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  Internal payment ID to refund.
+</ParamField>
+
+### Request headers
+
+<ParamField header="X-User-Id" type="string" required>
+  Injected by the API gateway. Required for authentication.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string">
+  User role, injected by the gateway. In practice, only admin users should be permitted to issue refunds.
+</ParamField>
+
+### Response — 200 OK
+
+Returns the updated `PaymentResponse` with `status: "REFUNDED"`.
+
+<RequestExample>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain/api/payments/101/refund \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+{
+  "id": 101,
+  "reservationId": 42,
+  "userId": 7,
+  "amount": 150000,
+  "currency": "COP",
+  "status": "REFUNDED",
+  "initPoint": "https://www.mercadopago.com.co/checkout/v1/redirect?pref_id=123456789-abc",
+  "mercadoPagoPaymentId": "987654321",
+  "failureReason": null,
+  "createdAt": "2026-03-17T10:00:00",
+  "updatedAt": "2026-03-17T11:30:00"
+}
+```
+
+</ResponseExample>

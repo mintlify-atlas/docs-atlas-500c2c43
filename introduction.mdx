@@ -1,0 +1,84 @@
+---
+title: Introduction
+description: Ubik Backend — a reactive microservices platform for motel management and booking
+---
+
+# Ubik Backend
+
+Ubik Backend is a reactive microservices platform built with **Spring Boot 3** and **Spring WebFlux** that powers the Ubik motel management and booking application. It provides a complete backend infrastructure for connecting motel owners with guests through a secure, scalable API.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get the backend running locally in minutes with Docker Compose
+  </Card>
+  <Card title="Architecture" icon="building" href="/architecture">
+    Learn how the microservices are structured and communicate
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Explore all available endpoints across every service
+  </Card>
+  <Card title="Authentication" icon="lock" href="/auth/overview">
+    Understand JWT-based auth and role-based access control
+  </Card>
+</CardGroup>
+
+## What is Ubik?
+
+Ubik is a platform that connects two types of users:
+
+- **Property owners** — manage their motel listings, rooms, services, and reservations
+- **Guests** — discover motels, check availability, make reservations, and pay online
+
+The backend exposes a unified REST API through a central API Gateway, which routes requests to the appropriate microservice.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Reactive architecture" icon="bolt">
+    Built entirely with Spring WebFlux and R2DBC for non-blocking, high-throughput request handling
+  </Card>
+  <Card title="JWT authentication" icon="shield-halved">
+    Stateless JWT tokens validated at the gateway with role-based forwarding headers
+  </Card>
+  <Card title="Motel management" icon="hotel">
+    Full CRUD for motels, rooms, and services with an admin approval workflow
+  </Card>
+  <Card title="Reservation lifecycle" icon="calendar">
+    Complete reservation flow from booking through check-in, check-out, and cancellation
+  </Card>
+  <Card title="MercadoPago payments" icon="credit-card">
+    Integrated payment processing with OAuth account linking and webhook confirmation
+  </Card>
+  <Card title="Email notifications" icon="envelope">
+    Transactional email service for reservation confirmations and alerts
+  </Card>
+  <Card title="Image uploads" icon="image">
+    Cloudinary integration for motel photo management
+  </Card>
+  <Card title="Docker deployment" icon="docker">
+    Fully containerized with Docker Compose and Azure Flexible Server support
+  </Card>
+</CardGroup>
+
+## Microservices
+
+The platform is composed of five microservices plus an API Gateway:
+
+| Service | Port | Responsibility |
+|---|---|---|
+| **Gateway** | 8080 | Route requests, validate JWT, inject user headers |
+| **User Management** | 8081 | Registration, login, password reset, user profiles |
+| **Motel Management** | 8083 | Motels, rooms, services, reservations, admin approvals |
+| **Notification Service** | 8084 | Email delivery via SMTP |
+| **Payment Service** | 8085 | MercadoPago integration, payment lifecycle, refunds |
+
+## Technology stack
+
+- **Java 17** with Spring Boot 3.2.5
+- **Spring WebFlux** — reactive web framework
+- **Spring Cloud Gateway** — API gateway routing and filtering
+- **R2DBC + MySQL** — reactive database access (Azure Flexible Server)
+- **Spring Security** — JWT validation and RBAC
+- **Cloudinary** — image storage and CDN
+- **MercadoPago SDK** — payment processing
+- **Docker / Docker Compose** — containerized deployment

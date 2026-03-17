@@ -1,0 +1,244 @@
+---
+title: "List motels"
+description: "Public endpoints to browse and search motels"
+---
+
+These endpoints let you browse and search motel listings. Most are publicly accessible without authentication.
+
+## Approval status values
+
+Every motel carries an `approvalStatus` field that reflects where it is in the review process.
+
+| Value | Description |
+|---|---|
+| `PENDING` | Newly submitted, awaiting admin review |
+| `UNDER_REVIEW` | An admin has started reviewing the listing |
+| `APPROVED` | Listing is live and visible to guests |
+| `REJECTED` | Listing was declined; a rejection reason is provided |
+
+---
+
+## GET /api/motels
+
+Returns all motels in the system.
+
+<Note>This endpoint is public and requires no authentication.</Note>
+
+**Response** — `200 OK`
+
+An array of [MotelResponse](#motelresponse-schema) objects.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/motels
+```
+
+```json Response
+[
+  {
+    "id": 1,
+    "name": "Motel El Prado",
+    "address": "Calle 45 # 12-34",
+    "phoneNumber": "6012345678",
+    "description": "Motel en el centro de la ciudad",
+    "city": "Bogotá",
+    "propertyId": 7,
+    "dateCreated": "2024-03-01T10:00:00",
+    "imageUrls": ["https://res.cloudinary.com/demo/image/upload/sample.jpg"],
+    "latitude": 4.711,
+    "longitude": -74.0721,
+    "approvalStatus": "APPROVED",
+    "approvalDate": "2024-03-05T14:30:00",
+    "approvedByUserId": 1,
+    "rejectionReason": null,
+    "rues": "REG-001-2024",
+    "rnt": "RNT-COL-789",
+    "ownerDocumentType": "CC",
+    "ownerDocumentNumber": "80123456",
+    "ownerFullName": "Carlos Rodríguez",
+    "legalRepresentativeName": null,
+    "legalDocumentUrl": "https://res.cloudinary.com/demo/raw/upload/docs/legal.pdf",
+    "hasCompleteLegalInfo": true
+  }
+]
+```
+
+---
+
+## GET /api/motels/\{id\}
+
+Returns a single motel by its ID.
+
+<Note>This endpoint is public and requires no authentication.</Note>
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the motel.
+</ParamField>
+
+**Response** — `200 OK` — A single [MotelResponse](#motelresponse-schema) object.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/motels/1
+```
+
+---
+
+## GET /api/motels/city/\{city\}
+
+Returns all motels located in the specified city.
+
+<Note>This endpoint is public and requires no authentication.</Note>
+
+### Path parameters
+
+<ParamField path="city" type="string" required>
+  The city name to filter by (case-sensitive).
+</ParamField>
+
+**Response** — `200 OK` — An array of [MotelResponse](#motelresponse-schema) objects.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/motels/city/Bogot%C3%A1
+```
+
+---
+
+## GET /api/auth/motels/my-motels
+
+Returns all motels owned by the currently authenticated user. The user is identified from the `X-User-Username` header propagated by the gateway after JWT validation.
+
+<Warning>
+  Authentication required. The gateway must forward a valid JWT and the `X-User-Username` header.
+</Warning>
+
+**Response** — `200 OK` — An array of [MotelResponse](#motelresponse-schema) objects belonging to the authenticated user. Returns an empty array if the user has no motels.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/auth/motels/my-motels \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## GET /api/auth/motels/\{userId\}
+
+<Warning>
+  **Deprecated.** Use `GET /api/auth/motels/my-motels` instead. This endpoint is maintained for backwards compatibility only.
+</Warning>
+
+Returns motels owned by the user identified by `userId`. The authenticated user may only fetch their own motels; attempting to access another user's motels returns `403 Forbidden`.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  The numeric ID of the property owner. Must match the authenticated user's ID.
+</ParamField>
+
+**Response** — `200 OK` — An array of [MotelResponse](#motelresponse-schema) objects.
+
+```bash cURL
+curl --request GET \
+  --url https://api.example.com/api/auth/motels/7 \
+  --header 'Authorization: Bearer <token>'
+```
+
+---
+
+## MotelResponse schema
+
+<ResponseField name="id" type="number">
+  Unique numeric identifier of the motel.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Name of the motel. Between 3 and 100 characters.
+</ResponseField>
+
+<ResponseField name="address" type="string" required>
+  Street address of the motel. Maximum 255 characters.
+</ResponseField>
+
+<ResponseField name="phoneNumber" type="string">
+  Contact phone number. Maximum 20 characters.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Free-text description of the motel. Maximum 500 characters.
+</ResponseField>
+
+<ResponseField name="city" type="string" required>
+  City where the motel is located. Maximum 100 characters.
+</ResponseField>
+
+<ResponseField name="propertyId" type="number">
+  ID of the user account that owns this motel listing.
+</ResponseField>
+
+<ResponseField name="dateCreated" type="string">
+  ISO 8601 datetime when the motel was registered (e.g. `"2024-03-01T10:00:00"`).
+</ResponseField>
+
+<ResponseField name="imageUrls" type="string[]">
+  Array of public image URLs hosted on Cloudinary. Maximum 10 items.
+</ResponseField>
+
+<ResponseField name="latitude" type="number">
+  Geographic latitude. Between -90 and 90.
+</ResponseField>
+
+<ResponseField name="longitude" type="number">
+  Geographic longitude. Between -180 and 180.
+</ResponseField>
+
+<ResponseField name="approvalStatus" type="string" required>
+  Current approval state. One of `PENDING`, `UNDER_REVIEW`, `APPROVED`, `REJECTED`.
+</ResponseField>
+
+<ResponseField name="approvalDate" type="string">
+  ISO 8601 datetime when the motel was last approved or rejected. `null` if never reviewed.
+</ResponseField>
+
+<ResponseField name="approvedByUserId" type="number">
+  ID of the admin user who approved the motel. `null` if not yet approved.
+</ResponseField>
+
+<ResponseField name="rejectionReason" type="string">
+  Explanation provided when the motel was rejected. `null` otherwise.
+</ResponseField>
+
+<ResponseField name="rues" type="string">
+  Registro Único Empresarial y Social — Colombian business registry number.
+</ResponseField>
+
+<ResponseField name="rnt" type="string">
+  Registro Nacional de Turismo — Colombian tourism registry number.
+</ResponseField>
+
+<ResponseField name="ownerDocumentType" type="string">
+  Identity document type for the property owner. One of `CC`, `NIT`, `CE`, `PASAPORTE`.
+</ResponseField>
+
+<ResponseField name="ownerDocumentNumber" type="string">
+  Identity document number for the property owner.
+</ResponseField>
+
+<ResponseField name="ownerFullName" type="string">
+  Full legal name of the property owner.
+</ResponseField>
+
+<ResponseField name="legalRepresentativeName" type="string">
+  Full name of the legal representative, if different from the owner.
+</ResponseField>
+
+<ResponseField name="legalDocumentUrl" type="string">
+  Public URL of the uploaded legal document (e.g. on Cloudinary).
+</ResponseField>
+
+<ResponseField name="hasCompleteLegalInfo" type="boolean">
+  `true` when `rues`, `rnt`, `ownerDocumentType`, `ownerDocumentNumber`, and `ownerFullName` are all present. Required before a motel can be approved.
+</ResponseField>

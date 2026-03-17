@@ -1,0 +1,120 @@
+---
+title: JWT tokens
+description: Understanding JWT structure, claims, and token lifecycle
+---
+
+Ubik Backend uses JSON Web Tokens (JWT) for stateless authentication. Tokens are issued by the User Management service and validated by the API Gateway on every authenticated request.
+
+## Configuration
+
+JWT behavior is controlled by two environment variables on the gateway:
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `JWT_SECRET` | Yes | — | Secret key used to sign and verify tokens. Must be the same value across all gateway instances. |
+| `JWT_EXPIRATION` | No | `86400000` | Token lifetime in milliseconds. Default is 24 hours. |
+
+<Warning>
+Never commit `JWT_SECRET` to source control. Use a long, randomly generated string in production. If the secret is compromised, all existing tokens become untrustworthy until the secret is rotated.
+</Warning>
+
+## Token structure
+
+JWT tokens consist of three Base64URL-encoded parts separated by dots: **header**, **payload**, and **signature**.
+
+```
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+.eyJzdWIiOiJqYW5lZG9lIiwidXNlcklkIjoxMjMsInJvbGUiOiIxIiwiaWF0IjoxNzE2MDAwMDAwLCJleHAiOjE3MTYwODY0MDB9
+.exampleSignature
+```
+
+### Claims
+
+The payload contains the following claims:
+
+| Claim | Type | Description |
+|---|---|---|
+| `sub` | string | Username of the authenticated user |
+| `userId` | number | Numeric database ID of the user |
+| `role` | string | Role ID string (matches a `ROLE_ID_*` env var value) |
+| `iat` | number | Issued-at timestamp (Unix epoch, seconds) |
+| `exp` | number | Expiration timestamp (Unix epoch, seconds) |
+
+## How the gateway validates tokens
+
+The `JwtAuthenticationFilter` runs at the Spring Security `AUTHENTICATION` filter order on every incoming request.
+
+<Steps>
+  <Step title="Skip OPTIONS requests">
+    CORS preflight requests (`OPTIONS`) are always passed through without validation.
+  </Step>
+  <Step title="Check if the path is public">
+    Paths under `/api/auth/**` (excluding `/api/auth/motels/**`) and read-only resource endpoints are public. These bypass token validation.
+  </Step>
+  <Step title="Read the Authorization header">
+    The filter reads the `Authorization` header. If it is absent or does not start with `Bearer `, it returns `401 Unauthorized` immediately.
+  </Step>
+  <Step title="Validate the token">
+    The token is validated against `JWT_SECRET`. Signature verification and expiration checks both run. An invalid or expired token returns `401 Unauthorized`.
+  </Step>
+  <Step title="Extract claims and inject headers">
+    The gateway extracts `sub`, `userId`, and `role` from the validated token and injects them as HTTP headers into the forwarded request.
+  </Step>
+</Steps>
+
+## Forwarded headers
+
+Downstream microservices receive the following headers on every authenticated request. They must not be set by external clients — the gateway overwrites them.
+
+| Header | Source claim | Example value |
+|---|---|---|
+| `X-User-Id` | `userId` | `123` |
+| `X-User-Username` | `sub` | `janedoe` |
+| `X-User-Role` | `role` | `7392841056473829` |
+
+Example usage in a downstream controller:
+
+```java
+String username = exchange.getRequest().getHeaders().getFirst("X-User-Username");
+String userId   = exchange.getRequest().getHeaders().getFirst("X-User-Id");
+String role     = exchange.getRequest().getHeaders().getFirst("X-User-Role");
+```
+
+## Using the Authorization header
+
+Include the token in every request to a protected endpoint:
+
+```bash
+Authorization: Bearer <token>
+```
+
+Full example:
+
+```bash cURL
+curl --request GET \
+  --url http://localhost:8080/api/user \
+  --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+```
+
+## Token expiration and re-authentication
+
+Tokens expire after the duration set by `JWT_EXPIRATION` (default 24 hours). There is no refresh token mechanism — once a token expires, the user must log in again to obtain a new one.
+
+```
+Token lifetime = JWT_EXPIRATION milliseconds (default: 86400000 ms = 24 hours)
+```
+
+Clients should handle `401 Unauthorized` responses by redirecting the user to the login flow.
+
+<Tip>
+Store the expiration timestamp (`exp` claim) on the client and proactively redirect to login before the token expires to avoid interrupted user sessions.
+</Tip>
+
+## Security best practices
+
+- Set `JWT_SECRET` to a randomly generated string of at least 256 bits.
+- Keep `JWT_EXPIRATION` as short as your UX allows. Shorter-lived tokens reduce the window of exposure if a token is stolen.
+- Transmit tokens over HTTPS only. Never send a token over plain HTTP in production.
+- Do not store tokens in `localStorage` in browser clients — prefer `httpOnly` cookies or secure in-memory storage.
+- Rotate `JWT_SECRET` if you suspect it has been compromised. This invalidates all existing tokens immediately, requiring all users to log in again.
+- Never log tokens, even in debug output.

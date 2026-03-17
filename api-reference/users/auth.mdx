@@ -1,0 +1,220 @@
+---
+title: "User authentication"
+description: "Register, login, and password reset endpoints"
+---
+
+## POST /api/auth/register
+
+<Badge color="green">POST</Badge> `/api/auth/register`
+
+Creates a new user account. Returns a JWT token on success.
+
+### Request body
+
+<ParamField body="username" type="string" required>
+  The unique username for the new account. Must be between 3 and 50 characters.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The account password. Must be at least 8 characters.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  A valid email address for the account.
+</ParamField>
+
+<ParamField body="phoneNumber" type="string">
+  Optional phone number. Must not exceed 20 characters.
+</ParamField>
+
+<ParamField body="anonymous" type="boolean" required>
+  Whether the user profile is displayed anonymously.
+</ParamField>
+
+<ParamField body="roleId" type="number" required>
+  The ID of the role to assign to the new user. Can be sent as a number or numeric string.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  User's geographic longitude. Must be between -180 and 180.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  User's geographic latitude. Must be between -90 and 90.
+</ParamField>
+
+<ParamField body="birthDate" type="string">
+  Date of birth in `YYYY-MM-DD` format. Must be a past date.
+</ParamField>
+
+### Response
+
+Returns `201 Created` with a JWT token string on success.
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/auth/register \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "username": "jdoe",
+    "password": "s3cur3P@ss",
+    "email": "jdoe@example.com",
+    "phoneNumber": "+1234567890",
+    "anonymous": false,
+    "roleId": 2,
+    "longitude": -73.935242,
+    "latitude": 40.730610,
+    "birthDate": "1990-05-15"
+  }'
+```
+
+```json
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+---
+
+## POST /api/auth/login
+
+<Badge color="blue">POST</Badge> `/api/auth/login`
+
+Authenticates an existing user and returns a JWT token.
+
+### Request body
+
+<ParamField body="username" type="string" required>
+  The username of the account to authenticate.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The account password.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with a JWT token string on success.
+
+<Warning>
+  Returns `400 Bad Request` if the credentials are invalid or the account does not exist.
+</Warning>
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/auth/login \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "username": "jdoe",
+    "password": "s3cur3P@ss"
+  }'
+```
+
+```json
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+---
+
+## POST /api/auth/reset-password-request
+
+<Badge color="blue">POST</Badge> `/api/auth/reset-password-request`
+
+Sends a password reset email to the specified address. The email must be associated with an existing account.
+
+### Query parameters
+
+<ParamField query="email" type="string" required>
+  The email address of the account for which to request a password reset.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with a confirmation message string.
+
+```bash
+curl --request POST \
+  --url 'https://api.ubik.com/api/auth/reset-password-request?email=jdoe%40example.com'
+```
+
+```json
+"Password reset email sent"
+```
+
+---
+
+## POST /api/auth/reset-password
+
+<Badge color="blue">POST</Badge> `/api/auth/reset-password`
+
+Completes the password reset flow using the token received by email.
+
+### Request body
+
+<ParamField body="token" type="string" required>
+  The password reset token received in the reset email.
+</ParamField>
+
+<ParamField body="newPassword" type="string" required>
+  The new password to set for the account.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with a confirmation message string.
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/auth/reset-password \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "token": "abc123resettoken",
+    "newPassword": "newS3cur3P@ss"
+  }'
+```
+
+```json
+"Password reset successfully"
+```
+
+---
+
+## GET /api/auth/admin/test
+
+<Badge color="red">GET</Badge> `/api/auth/admin/test`
+
+Test endpoint to verify admin role access. Requires the authenticated user to hold the admin role.
+
+### Response
+
+Returns `200 OK` with the string `"Admin access granted"`.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/auth/admin/test \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json
+"Admin access granted"
+```
+
+---
+
+## GET /api/auth/user/test
+
+<Badge color="blue">GET</Badge> `/api/auth/user/test`
+
+Test endpoint to verify user or client role access.
+
+### Response
+
+Returns `200 OK` with the string `"User or Client access granted"`.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/auth/user/test \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json
+"User or Client access granted"
+```

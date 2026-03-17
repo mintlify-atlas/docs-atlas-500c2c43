@@ -1,0 +1,176 @@
+---
+title: 'List rooms'
+description: 'Public endpoints to browse rooms and check availability'
+---
+
+<Note>All endpoints on this page are public and do not require authentication.</Note>
+
+## GET /api/rooms
+
+Returns all rooms across all motels.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/rooms
+```
+
+**Response** `200 OK` — array of [RoomResponse](#roomresponse-schema)
+
+```json
+[
+  {
+    "id": 1,
+    "motelId": 10,
+    "number": "101",
+    "roomType": "Suite",
+    "price": 150.00,
+    "description": "Spacious suite with king bed",
+    "isAvailable": true,
+    "imageUrls": ["https://cdn.ubik.com/rooms/101-a.jpg"],
+    "latitude": 4.6097,
+    "longitude": -74.0817,
+    "motelName": "Motel Ubik Central",
+    "motelAddress": "Calle 12 #5-30",
+    "motelCity": "Bogotá",
+    "motelPhoneNumber": "+57 1 234 5678",
+    "serviceIds": [1, 3, 5]
+  }
+]
+```
+
+---
+
+## GET /api/rooms/\{id\}
+
+Returns a single room by its ID.
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the room.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/rooms/1
+```
+
+**Response** `200 OK` — a single [RoomResponse](#roomresponse-schema)
+
+```json
+{
+  "id": 1,
+  "motelId": 10,
+  "number": "101",
+  "roomType": "Suite",
+  "price": 150.00,
+  "description": "Spacious suite with king bed",
+  "isAvailable": true,
+  "imageUrls": ["https://cdn.ubik.com/rooms/101-a.jpg"],
+  "latitude": 4.6097,
+  "longitude": -74.0817,
+  "motelName": "Motel Ubik Central",
+  "motelAddress": "Calle 12 #5-30",
+  "motelCity": "Bogotá",
+  "motelPhoneNumber": "+57 1 234 5678",
+  "serviceIds": [1, 3, 5]
+}
+```
+
+---
+
+## GET /api/rooms/motel/\{motelId\}
+
+Returns all rooms belonging to a specific motel.
+
+<ParamField path="motelId" type="number" required>
+  The unique identifier of the motel.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/rooms/motel/10
+```
+
+**Response** `200 OK` — array of [RoomResponse](#roomresponse-schema)
+
+---
+
+## GET /api/rooms/motel/\{motelId\}/available
+
+Returns only available rooms for a given motel.
+
+<ParamField path="motelId" type="number" required>
+  The unique identifier of the motel.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/rooms/motel/10/available
+```
+
+**Response** `200 OK` — array of [RoomResponse](#roomresponse-schema) where `isAvailable` is `true`
+
+<Tip>Use this endpoint on booking flows to show only rooms guests can reserve right now.</Tip>
+
+---
+
+## RoomResponse schema
+
+<ResponseField name="id" type="number" required>
+  Unique identifier of the room.
+</ResponseField>
+
+<ResponseField name="motelId" type="number" required>
+  Identifier of the motel this room belongs to.
+</ResponseField>
+
+<ResponseField name="number" type="string" required>
+  Room number or label (e.g. `"101"`, `"A2"`). Maximum 20 characters.
+</ResponseField>
+
+<ResponseField name="roomType" type="string" required>
+  Category of the room (e.g. `"Suite"`, `"Standard"`, `"Deluxe"`). Maximum 50 characters.
+</ResponseField>
+
+<ResponseField name="price" type="number" required>
+  Price per night in the configured currency. Always a positive value.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional free-text description of the room. Maximum 500 characters.
+</ResponseField>
+
+<ResponseField name="isAvailable" type="boolean" required>
+  Whether the room is currently available for booking.
+</ResponseField>
+
+<ResponseField name="imageUrls" type="string[]">
+  List of image URLs for the room. Up to 15 URLs, each up to 500 characters.
+</ResponseField>
+
+<ResponseField name="latitude" type="number">
+  Geographic latitude of the room/motel location. Between `-90` and `90`.
+</ResponseField>
+
+<ResponseField name="longitude" type="number">
+  Geographic longitude of the room/motel location. Between `-180` and `180`.
+</ResponseField>
+
+<ResponseField name="motelName" type="string">
+  Display name of the parent motel.
+</ResponseField>
+
+<ResponseField name="motelAddress" type="string">
+  Street address of the parent motel.
+</ResponseField>
+
+<ResponseField name="motelCity" type="string">
+  City where the parent motel is located.
+</ResponseField>
+
+<ResponseField name="motelPhoneNumber" type="string">
+  Contact phone number of the parent motel.
+</ResponseField>
+
+<ResponseField name="serviceIds" type="number[]">
+  IDs of the services associated with this room. Use `GET /api/services/{id}` to resolve each service.
+</ResponseField>

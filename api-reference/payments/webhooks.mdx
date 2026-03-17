@@ -1,0 +1,158 @@
+---
+title: "Payment webhooks"
+description: "Handle MercadoPago webhook notifications for payment status updates"
+---
+
+MercadoPago calls `POST /api/payments/webhook` whenever a payment is confirmed, rejected, or updated. The service uses this notification to fetch the full payment details from MercadoPago, update the internal payment record, and trigger downstream actions such as reservation confirmation and email notifications.
+
+<Info>
+  Webhook delivery is not guaranteed to be in order or exactly once. The endpoint is idempotent — processing the same `data.id` multiple times is safe.
+</Info>
+
+---
+
+## POST /api/payments/webhook
+
+Receives a payment notification from MercadoPago.
+
+### Request body
+
+<ParamField body="action" type="string" required>
+  The event action. Examples: `payment.created`, `payment.updated`.
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  The resource type. Only notifications where `type` equals `"payment"` are processed. All others are silently ignored.
+</ParamField>
+
+<ParamField body="data" type="object" required>
+  <Expandable title="properties">
+    <ParamField body="data.id" type="string" required>
+      MercadoPago's payment ID. Used to fetch the full payment details from the MercadoPago API.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Response — 200 OK
+
+Always returns `200 OK` with an empty body. Return `200` even when the notification is ignored (e.g., `type != "payment"`), otherwise MercadoPago will retry the delivery.
+
+---
+
+## What happens when a webhook is received
+
+<Steps>
+  <Step title="Validate the notification type">
+    The service checks that `type == "payment"` and that `data` is present. Any other notification type is discarded immediately.
+  </Step>
+  <Step title="Fetch payment details from MercadoPago">
+    `processWebhook(data.id)` calls the MercadoPago Payment API to retrieve the full payment object, including `status` (`approved`, `rejected`, `pending`) and `external_reference` (the Ubik reservation ID).
+  </Step>
+  <Step title="Update the internal payment record">
+    The service finds the matching internal payment by MercadoPago preference ID or reservation ID, then updates its `status`, `mercadoPagoPaymentId`, and `failureReason` fields.
+  </Step>
+  <Step title="Trigger post-payment actions">
+    - **Approved**: confirms the reservation and sends a payment-approved email.
+    - **Rejected**: cancels the reservation and sends a payment-rejected email.
+    - **Other statuses**: no side effects.
+  </Step>
+</Steps>
+
+---
+
+## Configuring the webhook URL in MercadoPago
+
+In your MercadoPago developer dashboard, set the notification URL for your application to:
+
+```
+https://your-domain/api/payments/webhook
+```
+
+<Note>
+  The URL must be publicly reachable by MercadoPago's servers. If you are developing locally, use a tunneling tool such as ngrok to expose your local port.
+</Note>
+
+MercadoPago will send a `POST` request to this URL for every payment event associated with your credentials.
+
+---
+
+## Security
+
+MercadoPago signs webhook requests with a secret so you can verify the payload is authentic. Set the following environment variable to enable signature validation:
+
+| Variable | Description |
+|---|---|
+| `MERCADOPAGO_WEBHOOK_SECRET` | Webhook secret from the MercadoPago developer dashboard. Used to validate the `x-signature` header on incoming requests. |
+
+<Warning>
+  Do not expose this endpoint without signature validation in production. Without it, any party could send fabricated notifications and manipulate payment statuses.
+</Warning>
+
+---
+
+## Request and response examples
+
+<RequestExample>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain/api/payments/webhook \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "action": "payment.updated",
+    "type": "payment",
+    "data": {
+      "id": "987654321"
+    }
+  }'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200
+
+```
+
+</ResponseExample>
+
+### Example — payment approved
+
+```json
+{
+  "action": "payment.updated",
+  "type": "payment",
+  "data": {
+    "id": "987654321"
+  }
+}
+```
+
+### Example — ignored notification (non-payment type)
+
+```json
+{
+  "action": "merchant_order.updated",
+  "type": "merchant_order",
+  "data": {
+    "id": "111222333"
+  }
+}
+```
+
+The service returns `200 OK` immediately without performing any processing.
+
+---
+
+## Payment status mapping
+
+MercadoPago statuses are mapped to internal `PaymentStatus` values as follows:
+
+| MercadoPago status | Internal status |
+|---|---|
+| `approved` | `APPROVED` |
+| `rejected` | `REJECTED` |
+| `refunded` | `REFUNDED` |
+| `cancelled` | `CANCELLED` |
+| Any other value | `PENDING` |

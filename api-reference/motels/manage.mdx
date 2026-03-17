@@ -1,0 +1,264 @@
+---
+title: "Manage motels"
+description: "Create, update, and delete motel listings"
+---
+
+These endpoints let property owners and admins create, update, and delete motel listings. All endpoints require authentication.
+
+<Note>
+  Authentication is enforced by the API gateway. The gateway validates the JWT and forwards identity headers (`X-User-Username`, `X-User-Role`) to this service. Requests without valid authentication return `401 Unauthorized`.
+</Note>
+
+## Permission rules
+
+| Operation | Admin | Property Owner |
+|---|---|---|
+| Create motel | Yes | Yes (own account only) |
+| Update motel | Any motel | Own motels only |
+| Delete motel | Any motel | Own motels only |
+
+<Warning>
+  Any `propertyId` value included in a create or update request body is **ignored**. The service always resolves the property owner from the authenticated user's identity.
+</Warning>
+
+---
+
+## POST /api/motels
+
+Creates a new motel listing. The `propertyId` is automatically set to the authenticated user's database ID — any `propertyId` in the request body is discarded. The motel is created with `approvalStatus: PENDING`.
+
+**Response** — `201 Created` — A [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Name of the motel. Between 3 and 100 characters.
+</ParamField>
+
+<ParamField body="address" type="string" required>
+  Street address. Maximum 255 characters.
+</ParamField>
+
+<ParamField body="city" type="string" required>
+  City where the motel is located. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="rues" type="string" required>
+  Registro Único Empresarial y Social number. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="rnt" type="string" required>
+  Registro Nacional de Turismo number. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="ownerDocumentType" type="string" required>
+  Identity document type. One of `CC`, `NIT`, `CE`, `PASAPORTE`.
+</ParamField>
+
+<ParamField body="ownerDocumentNumber" type="string" required>
+  Identity document number. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="ownerFullName" type="string" required>
+  Full legal name of the property owner. Maximum 200 characters.
+</ParamField>
+
+<ParamField body="phoneNumber" type="string">
+  Contact phone number. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Free-text description. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Geographic latitude. Between -90.0 and 90.0.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Geographic longitude. Between -180.0 and 180.0.
+</ParamField>
+
+<ParamField body="imageUrls" type="string[]">
+  Pre-uploaded Cloudinary image URLs to attach. Maximum 10 items, each up to 500 characters.
+</ParamField>
+
+<ParamField body="legalRepresentativeName" type="string">
+  Name of the legal representative, if different from the owner. Maximum 200 characters.
+</ParamField>
+
+<ParamField body="legalDocumentUrl" type="string">
+  URL of the uploaded legal document. Maximum 500 characters.
+</ParamField>
+
+```bash cURL
+curl --request POST \
+  --url https://api.example.com/api/motels \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Motel El Prado",
+    "address": "Calle 45 # 12-34",
+    "city": "Bogotá",
+    "phoneNumber": "6012345678",
+    "description": "Motel en el centro de la ciudad",
+    "latitude": 4.711,
+    "longitude": -74.0721,
+    "rues": "REG-001-2024",
+    "rnt": "RNT-COL-789",
+    "ownerDocumentType": "CC",
+    "ownerDocumentNumber": "80123456",
+    "ownerFullName": "Carlos Rodríguez",
+    "legalRepresentativeName": null,
+    "legalDocumentUrl": "https://res.cloudinary.com/demo/raw/upload/docs/legal.pdf"
+  }'
+```
+
+```json Response 201
+{
+  "id": 42,
+  "name": "Motel El Prado",
+  "address": "Calle 45 # 12-34",
+  "phoneNumber": "6012345678",
+  "description": "Motel en el centro de la ciudad",
+  "city": "Bogotá",
+  "propertyId": 7,
+  "dateCreated": "2024-06-15T09:30:00",
+  "imageUrls": [],
+  "latitude": 4.711,
+  "longitude": -74.0721,
+  "approvalStatus": "PENDING",
+  "approvalDate": null,
+  "approvedByUserId": null,
+  "rejectionReason": null,
+  "rues": "REG-001-2024",
+  "rnt": "RNT-COL-789",
+  "ownerDocumentType": "CC",
+  "ownerDocumentNumber": "80123456",
+  "ownerFullName": "Carlos Rodríguez",
+  "legalRepresentativeName": null,
+  "legalDocumentUrl": "https://res.cloudinary.com/demo/raw/upload/docs/legal.pdf",
+  "hasCompleteLegalInfo": true
+}
+```
+
+---
+
+## PUT /api/motels/\{id\}
+
+Updates an existing motel. Admins may update any motel; property owners may only update motels they own. Attempting to update another owner's motel returns `403 Forbidden`.
+
+**Response** — `200 OK` — The updated [MotelResponse](/api-reference/motels/list#motelresponse-schema) object.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the motel to update.
+</ParamField>
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Updated name. Between 3 and 100 characters.
+</ParamField>
+
+<ParamField body="address" type="string" required>
+  Updated street address. Maximum 255 characters.
+</ParamField>
+
+<ParamField body="city" type="string" required>
+  Updated city. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="phoneNumber" type="string">
+  Updated phone number. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Updated latitude. Between -90.0 and 90.0.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Updated longitude. Between -180.0 and 180.0.
+</ParamField>
+
+<ParamField body="imageUrls" type="string[]">
+  Replacement image URL list. Maximum 10 items.
+</ParamField>
+
+<ParamField body="rues" type="string">
+  Updated RUES number. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="rnt" type="string">
+  Updated RNT number. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="ownerDocumentType" type="string">
+  Updated document type. One of `CC`, `NIT`, `CE`, `PASAPORTE`.
+</ParamField>
+
+<ParamField body="ownerDocumentNumber" type="string">
+  Updated document number. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="ownerFullName" type="string">
+  Updated owner full name. Maximum 200 characters.
+</ParamField>
+
+<ParamField body="legalRepresentativeName" type="string">
+  Updated legal representative name. Maximum 200 characters.
+</ParamField>
+
+<ParamField body="legalDocumentUrl" type="string">
+  Updated legal document URL. Maximum 500 characters.
+</ParamField>
+
+```bash cURL
+curl --request PUT \
+  --url https://api.example.com/api/motels/42 \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Motel El Prado Renovado",
+    "address": "Calle 45 # 12-34",
+    "city": "Bogotá",
+    "phoneNumber": "6019876543",
+    "description": "Ahora con piscina climatizada",
+    "latitude": 4.711,
+    "longitude": -74.0721,
+    "rues": "REG-001-2024",
+    "rnt": "RNT-COL-789",
+    "ownerDocumentType": "CC",
+    "ownerDocumentNumber": "80123456",
+    "ownerFullName": "Carlos Rodríguez"
+  }'
+```
+
+---
+
+## DELETE /api/motels/\{id\}
+
+Permanently deletes a motel. Admins may delete any motel; property owners may only delete their own motels.
+
+**Response** — `204 No Content` — Empty body on success.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The numeric ID of the motel to delete.
+</ParamField>
+
+<Warning>
+  This action is irreversible. All data associated with the motel, including room listings, is permanently removed.
+</Warning>
+
+```bash cURL
+curl --request DELETE \
+  --url https://api.example.com/api/motels/42 \
+  --header 'Authorization: Bearer <token>'
+```

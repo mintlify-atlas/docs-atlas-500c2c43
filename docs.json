@@ -1,122 +1,84 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Ubik Backend",
+  "theme": "sequoia",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#6C3FC5",
+    "light": "#EDE9FF",
+    "dark": "#2D1A5E"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/ubik-back/ubik-backend"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/ubik-back/ubik-backend"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
-            "pages": [
-              "index",
-              "quickstart",
-              "development"
-            ]
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "architecture"]
           },
           {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
+            "group": "Authentication",
+            "pages": ["auth/overview", "auth/register", "auth/login", "auth/password-reset", "auth/jwt"]
           },
           {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
+            "group": "Deployment",
+            "pages": ["deployment/docker", "deployment/environment-variables", "deployment/azure"]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Overview",
+            "pages": ["api-reference/overview", "api-reference/gateway"]
+          },
+          {
+            "group": "Users",
+            "pages": ["api-reference/users/auth", "api-reference/users/profile"]
+          },
+          {
+            "group": "Motels",
             "pages": [
-              "api-reference/introduction"
+              "api-reference/motels/list",
+              "api-reference/motels/manage",
+              "api-reference/motels/admin",
+              "api-reference/motels/images"
             ]
           },
           {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
-            ]
+            "group": "Rooms",
+            "pages": ["api-reference/rooms/list", "api-reference/rooms/manage"]
+          },
+          {
+            "group": "Services",
+            "pages": ["api-reference/services/list", "api-reference/services/manage"]
+          },
+          {
+            "group": "Reservations",
+            "pages": ["api-reference/reservations/create", "api-reference/reservations/manage"]
+          },
+          {
+            "group": "Payments",
+            "pages": ["api-reference/payments/create", "api-reference/payments/webhooks", "api-reference/payments/oauth"]
+          },
+          {
+            "group": "Notifications",
+            "pages": ["api-reference/notifications/email"]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

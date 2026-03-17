@@ -1,0 +1,102 @@
+---
+title: Authentication overview
+description: How Ubik uses JWT tokens and role-based access control
+---
+
+Ubik Backend uses stateless JWT authentication. The API Gateway validates every incoming request, extracts user identity from the token, and forwards it to downstream microservices as HTTP headers. No session state is stored on the server.
+
+## Authentication flow
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Gateway
+    participant UserManagement
+    participant Microservice
+
+    Client->>Gateway: POST /api/auth/login
+    Gateway->>UserManagement: Forward (public route)
+    UserManagement-->>Gateway: JWT token string
+    Gateway-->>Client: JWT token string
+
+    Client->>Gateway: GET /api/user (Authorization: Bearer <token>)
+    Gateway->>Gateway: Validate JWT, extract claims
+    Gateway->>Microservice: Forward + X-User-Id, X-User-Username, X-User-Role
+    Microservice-->>Gateway: Response
+    Gateway-->>Client: Response
+```
+
+## Roles
+
+Every user account is assigned a role at registration via the `roleId` field. Roles are identified by numeric IDs that are configured through environment variables.
+
+| Role | Environment variable | Description |
+|---|---|---|
+| Admin | `ROLE_ID_ADMIN` | Full platform access, including motel admin operations |
+| Property Owner | `ROLE_ID_OWNER` | Can create and manage motel listings |
+| User / Guest | `ROLE_ID_USER` | Can browse motels and make reservations |
+
+<Note>
+The default value for `ROLE_ID_ADMIN` is `7392841056473829`. You must set the appropriate `ROLE_ID_*` environment variables when deploying to ensure roles resolve correctly.
+</Note>
+
+## Gateway token validation
+
+The gateway runs a `JwtAuthenticationFilter` on every request before routing it to any microservice. The filter:
+
+1. Skips OPTIONS requests (CORS preflight).
+2. Allows requests to [public routes](#public-vs-authenticated-routes) without a token.
+3. Reads the `Authorization` header and expects the value `Bearer <token>`.
+4. Validates the token against `JWT_SECRET`.
+5. Extracts `sub` (username), `userId`, and `role` claims from the token.
+6. Injects the following headers into the forwarded request:
+
+| Header | JWT claim | Description |
+|---|---|---|
+| `X-User-Id` | `userId` | Numeric user ID |
+| `X-User-Username` | `sub` | Username string |
+| `X-User-Role` | `role` | Role ID string |
+
+Downstream microservices read these headers to identify the caller. They do not validate the JWT themselves.
+
+## Public vs authenticated routes
+
+**Public routes** — no token required:
+
+- `POST /api/auth/**` (register, login, password reset)
+- `GET /api/motels/**`
+- `GET /api/rooms/**`
+- `GET /api/services/**`
+- `POST /api/payments/webhook`
+- `GET /actuator/**`
+
+**Authenticated routes** — valid JWT required:
+
+- `GET /api/auth/motels/**` (owner's own listings)
+- `POST /PUT /DELETE /api/motels/**`
+- `POST /PUT /DELETE /api/rooms/**`
+- `POST /PUT /DELETE /api/services/**`
+- `/api/reservations/**`
+- `/api/user/**`
+- `/api/payments/**` (except webhook)
+
+<Warning>
+Requests to authenticated routes without a valid token receive a `401 Unauthorized` response immediately at the gateway. The request never reaches the microservice.
+</Warning>
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Register" icon="user-plus" href="/auth/register">
+    Create a new user account
+  </Card>
+  <Card title="Login" icon="key" href="/auth/login">
+    Authenticate and receive a JWT token
+  </Card>
+  <Card title="Password reset" icon="lock-open" href="/auth/password-reset">
+    Request and complete a password reset via email
+  </Card>
+  <Card title="JWT tokens" icon="shield-check" href="/auth/jwt">
+    Token structure, claims, and lifecycle
+  </Card>
+</Columns>

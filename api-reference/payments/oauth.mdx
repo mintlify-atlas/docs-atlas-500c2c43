@@ -1,0 +1,178 @@
+---
+title: "MercadoPago OAuth"
+description: "Link a motel's MercadoPago account for receiving payments"
+---
+
+Ubik Backend uses MercadoPago's marketplace (split payment) model. Each motel receives payments directly into their own MercadoPago account, and Ubik collects a configurable marketplace fee on each transaction. Before a motel can accept payments, the motel owner must authorize Ubik to act on their account via OAuth.
+
+## Why OAuth is required
+
+In the marketplace model, payments are charged on behalf of the motel's account — not Ubik's platform account. This requires an OAuth access token specific to each motel. Without a linked account, `POST /api/payments` will return an error for reservations at that motel.
+
+---
+
+## Prerequisites
+
+The following environment variables must be set before the OAuth flow can work:
+
+| Variable | Description |
+|---|---|
+| `MERCADOPAGO_CLIENT_ID` | Your Ubik application's client ID from the MercadoPago developer dashboard. |
+| `MERCADOPAGO_CLIENT_SECRET` | Your application's client secret. Keep this value private. |
+| `MERCADOPAGO_REDIRECT_URI` | The callback URL MercadoPago redirects to after authorization. Must match the URI registered in your MercadoPago app settings. Example: `https://your-domain/api/payments/oauth/callback`. |
+
+<Warning>
+  Never expose `MERCADOPAGO_CLIENT_SECRET` in client-side code or commit it to version control.
+</Warning>
+
+---
+
+## OAuth flow
+
+<Steps>
+  <Step title="Initiate authorization">
+    Direct the motel owner to `GET /api/payments/oauth/connect/{motelId}`. The service constructs the MercadoPago authorization URL with the `motelId` as the OAuth `state` parameter and returns a `302` redirect.
+
+    ```
+    GET /api/payments/oauth/connect/5
+    ```
+
+    The user is redirected to:
+
+    ```
+    https://auth.mercadopago.com/authorization
+      ?client_id=<MERCADOPAGO_CLIENT_ID>
+      &response_type=code
+      &platform_id=mp
+      &state=5
+      &redirect_uri=<MERCADOPAGO_REDIRECT_URI>
+    ```
+  </Step>
+  <Step title="Motel owner authorizes the application">
+    The motel owner logs into their MercadoPago account and grants the requested permissions to the Ubik application.
+  </Step>
+  <Step title="MercadoPago redirects to the callback">
+    MercadoPago calls the registered `redirect_uri` with an authorization `code` and the original `state` (motel ID):
+
+    ```
+    GET /api/payments/oauth/callback?code=TG-abc123&state=5
+    ```
+  </Step>
+  <Step title="Exchange code for access token">
+    The service exchanges the authorization code for an `access_token` and `refresh_token` by calling the MercadoPago token endpoint. Both tokens are stored in the database against the motel ID.
+  </Step>
+  <Step title="Account is linked">
+    The callback returns a success message. The motel can now accept payments through Ubik.
+  </Step>
+</Steps>
+
+<Tip>
+  Access tokens are refreshed automatically when they are within one hour of expiry. You do not need to re-run the OAuth flow after the initial authorization.
+</Tip>
+
+---
+
+## GET /api/payments/oauth/connect/{motelId}
+
+Initiates the MercadoPago OAuth authorization flow for a motel. Responds with a `302` redirect to MercadoPago's authorization page.
+
+### Path parameters
+
+<ParamField path="motelId" type="number" required>
+  The ID of the motel whose owner is being authorized. This value is passed as the OAuth `state` parameter so it can be retrieved in the callback.
+</ParamField>
+
+### Response — 302 Found
+
+Redirects the browser to `https://auth.mercadopago.com/authorization` with the required query parameters.
+
+<RequestExample>
+
+```bash cURL
+curl --request GET \
+  --url https://your-domain/api/payments/oauth/connect/5 \
+  --header 'Authorization: Bearer <admin-token>' \
+  --location
+```
+
+</RequestExample>
+
+---
+
+## GET /api/payments/oauth/callback
+
+MercadoPago redirects to this endpoint after the motel owner completes authorization. The service exchanges the authorization code for tokens and persists them.
+
+### Query parameters
+
+<ParamField query="code" type="string" required>
+  The authorization code issued by MercadoPago. Valid for a short time; it must be exchanged for an access token promptly.
+</ParamField>
+
+<ParamField query="state" type="number" required>
+  The motel ID originally passed as the `state` parameter in the authorization request.
+</ParamField>
+
+### Response — 200 OK
+
+Returns a plain-text success message.
+
+<RequestExample>
+
+```bash cURL
+curl --request GET \
+  --url 'https://your-domain/api/payments/oauth/callback?code=TG-abc123&state=5'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 200
+Cuenta MercadoPago vinculada exitosamente para motel: 5
+```
+
+</ResponseExample>
+
+<Note>
+  This endpoint is called by MercadoPago's servers, not directly by your application frontend. Do not call it manually in production.
+</Note>
+
+---
+
+## DELETE /api/payments/oauth/{motelId}
+
+Unlinks a motel's MercadoPago account. Deletes the stored access and refresh tokens. After disconnecting, the motel cannot accept new payments until the OAuth flow is completed again.
+
+### Path parameters
+
+<ParamField path="motelId" type="number" required>
+  ID of the motel to disconnect.
+</ParamField>
+
+### Response — 204 No Content
+
+Returns an empty body on success.
+
+<RequestExample>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-domain/api/payments/oauth/5 \
+  --header 'Authorization: Bearer <admin-token>'
+```
+
+</RequestExample>
+
+<Warning>
+  Disconnecting a motel's account will cause all future payment creation attempts for that motel to fail until a new account is linked.
+</Warning>
+
+---
+
+## Security considerations
+
+- **`state` parameter**: the `motelId` is passed as the OAuth `state` to prevent CSRF attacks during the authorization flow. MercadoPago returns this value unchanged in the callback, allowing the service to correlate the response to the originating request.
+- **Token storage**: access and refresh tokens are stored server-side in the database. They are never returned to the client.
+- **Automatic refresh**: `OAuthService.getValidAccessToken` checks token expiry before each payment creation and refreshes the token if it expires within one hour, avoiding failed payments due to expired credentials.
+- **Client secret**: `MERCADOPAGO_CLIENT_SECRET` is used server-side only for the token exchange and refresh flows. It is never sent to the browser.

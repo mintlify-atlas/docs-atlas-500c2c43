@@ -1,0 +1,129 @@
+---
+title: 'List services'
+description: 'Public endpoints to browse room services'
+---
+
+<Note>All endpoints on this page are public and do not require authentication.</Note>
+
+## GET /api/services
+
+Returns all services defined in the system.
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/services
+```
+
+**Response** `200 OK` — array of [ServiceResponse](#serviceresponse-schema)
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Wi-Fi",
+    "description": "High-speed wireless internet",
+    "icon": "wifi",
+    "createdAt": "2024-03-01T10:00:00"
+  },
+  {
+    "id": 2,
+    "name": "Jacuzzi",
+    "description": "Private jacuzzi in room",
+    "icon": "bath",
+    "createdAt": "2024-03-02T09:30:00"
+  }
+]
+```
+
+---
+
+## GET /api/services/\{id\}
+
+Returns a single service by its ID.
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the service.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/services/1
+```
+
+**Response** `200 OK` — a single [ServiceResponse](#serviceresponse-schema)
+
+```json
+{
+  "id": 1,
+  "name": "Wi-Fi",
+  "description": "High-speed wireless internet",
+  "icon": "wifi",
+  "createdAt": "2024-03-01T10:00:00"
+}
+```
+
+---
+
+## GET /api/services/name/\{name\}
+
+Returns a service by its exact name.
+
+<ParamField path="name" type="string" required>
+  The exact name of the service. This lookup is case-sensitive.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/services/name/Wi-Fi
+```
+
+**Response** `200 OK` — a single [ServiceResponse](#serviceresponse-schema)
+
+<Tip>Use this endpoint when you need to resolve a service by name, for example after letting users select services by label in a UI.</Tip>
+
+---
+
+## GET /api/services/room/\{roomId\}
+
+Returns the IDs of all services associated with a given room.
+
+<ParamField path="roomId" type="number" required>
+  The unique identifier of the room.
+</ParamField>
+
+```bash
+curl --request GET \
+  --url https://api.ubik.com/api/services/room/42
+```
+
+**Response** `200 OK` — array of service IDs (`number[]`)
+
+```json
+[1, 3, 5]
+```
+
+<Note>This endpoint returns only IDs. To fetch full service details, call `GET /api/services/{id}` for each ID.</Note>
+
+---
+
+## ServiceResponse schema
+
+<ResponseField name="id" type="number" required>
+  Unique identifier of the service.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Display name of the service. Maximum 50 characters.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional description of what the service provides. Maximum 255 characters.
+</ResponseField>
+
+<ResponseField name="icon" type="string">
+  Icon identifier for the service (e.g. `"wifi"`, `"bath"`). Maximum 50 characters. Use this value with your icon library of choice.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string" required>
+  ISO 8601 timestamp of when the service was created (e.g. `"2024-03-01T10:00:00"`).
+</ResponseField>

@@ -1,0 +1,189 @@
+---
+title: 'API reference overview'
+description: 'Complete reference for all Ubik Backend REST API endpoints'
+---
+
+All requests go through a single API gateway. This page describes the base URL, required headers, available endpoints, and error format.
+
+## Base URL
+
+All API requests are routed through the gateway:
+
+```
+http://localhost:8080
+```
+
+In production, replace `localhost:8080` with your deployed host.
+
+## Required headers
+
+| Header | Value | Required |
+|--------|-------|----------|
+| `Authorization` | `Bearer <jwt_token>` | On all protected endpoints |
+| `Content-Type` | `application/json` | On all `POST` and `PUT` requests |
+
+<Note>
+  Public `GET` endpoints for motels, rooms, and services do not require an `Authorization` header. All other endpoints do.
+</Note>
+
+## Endpoint index
+
+Endpoints are organized by resource and served from the gateway at `http://localhost:8080`.
+
+### Users
+
+| Path | Description |
+|------|-------------|
+| `POST /api/auth/register` | Register a new user |
+| `POST /api/auth/login` | Authenticate and receive a JWT |
+| `POST /api/auth/refresh` | Refresh an expired JWT |
+| `POST /api/auth/forgot-password` | Request a password reset |
+| `POST /api/auth/reset-password` | Complete a password reset |
+| `GET /api/user/profile` | Get the authenticated user's profile |
+| `PUT /api/user/profile` | Update the authenticated user's profile |
+
+### Motels
+
+| Path | Description |
+|------|-------------|
+| `GET /api/motels/**` | Browse public motel listings |
+| `POST /api/motels` | Create a motel (authenticated) |
+| `PUT /api/motels/{id}` | Update a motel (authenticated) |
+| `DELETE /api/motels/{id}` | Delete a motel (authenticated) |
+| `GET /api/auth/motels/my-motels` | Get motels owned by the authenticated user |
+| `GET /api/auth/motels/{userId}` | Get motels by user ID (authenticated) |
+| `GET /api/admin/motels/**` | Admin motel management |
+
+### Rooms
+
+| Path | Description |
+|------|-------------|
+| `GET /api/rooms/**` | Browse public room listings |
+| `POST /api/rooms` | Create a room (authenticated) |
+| `PUT /api/rooms/{id}` | Update a room (authenticated) |
+| `DELETE /api/rooms/{id}` | Delete a room (authenticated) |
+
+### Services
+
+| Path | Description |
+|------|-------------|
+| `GET /api/services/**` | Browse public service listings |
+| `POST /api/services` | Create a service (authenticated) |
+| `PUT /api/services/{id}` | Update a service (authenticated) |
+| `DELETE /api/services/{id}` | Delete a service (authenticated) |
+
+### Reservations
+
+| Path | Description |
+|------|-------------|
+| `GET /api/reservations/**` | List reservations (authenticated) |
+| `POST /api/reservations` | Create a reservation (authenticated) |
+| `PUT /api/reservations/{id}` | Update a reservation (authenticated) |
+| `DELETE /api/reservations/{id}` | Cancel a reservation (authenticated) |
+
+### Payments
+
+| Path | Description |
+|------|-------------|
+| `POST /api/payments` | Initiate a payment (authenticated) |
+| `GET /api/payments/{id}` | Get payment status (authenticated) |
+| `POST /api/payments/{id}/refund` | Request a refund (authenticated) |
+| `POST /api/payments/webhook` | MercadoPago webhook (public — no JWT required) |
+
+### Notifications
+
+| Path | Description |
+|------|-------------|
+| `POST /api/notifications/email` | Send an email notification |
+
+## Response format
+
+The backend uses Spring WebFlux (reactive streams). Endpoints return either a single item or a list depending on the operation:
+
+- Single item: a JSON object
+- Collection: a JSON array
+
+**Single item example:**
+
+```json
+{
+  "id": "abc123",
+  "name": "Hotel Ubik",
+  "status": "active"
+}
+```
+
+**Collection example:**
+
+```json
+[
+  {
+    "id": "abc123",
+    "name": "Hotel Ubik",
+    "status": "active"
+  },
+  {
+    "id": "def456",
+    "name": "Motel Sol",
+    "status": "active"
+  }
+]
+```
+
+## Error responses
+
+All errors follow a consistent JSON structure:
+
+```json
+{
+  "status": 401,
+  "error": "Unauthorized",
+  "message": "JWT token is missing or invalid",
+  "path": "/api/reservations"
+}
+```
+
+| HTTP status | Meaning |
+|-------------|---------|
+| `400` | Bad request — invalid input |
+| `401` | Unauthorized — missing or invalid JWT |
+| `403` | Forbidden — insufficient role permissions |
+| `404` | Not found |
+| `500` | Internal server error |
+
+## Roles
+
+Ubik Backend enforces access control at the gateway using role IDs extracted from the JWT.
+
+| Role | Access |
+|------|--------|
+| **Admin** | Full access to all endpoints, including `/api/admin/**` |
+| **Property Owner** | Can create and manage their own motels, rooms, and services |
+| **User / Guest** | Can browse public listings, make reservations, and pay |
+
+<Warning>
+  Admin endpoints under `/api/admin/**` require the `ROLE_ID_ADMIN` role. Requests from non-admin roles receive a `403 Forbidden` response.
+</Warning>
+
+## API sections
+
+<CardGroup cols={2}>
+  <Card title="API gateway" icon="network-wired" href="/api-reference/gateway">
+    How the gateway routes requests and validates JWT tokens.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/api-reference/users/auth">
+    Register, log in, and manage tokens.
+  </Card>
+  <Card title="Motels" icon="building" href="/api-reference/motels/list">
+    Browse and manage motel properties.
+  </Card>
+  <Card title="Reservations" icon="calendar" href="/api-reference/reservations/create">
+    Create and manage guest reservations.
+  </Card>
+  <Card title="Payments" icon="credit-card" href="/api-reference/payments/create">
+    Initiate payments and handle webhooks.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/api-reference/notifications/email">
+    Send email notifications.
+  </Card>
+</CardGroup>

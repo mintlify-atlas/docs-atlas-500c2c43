@@ -1,0 +1,215 @@
+---
+title: 'Manage rooms'
+description: 'Create, update, and delete rooms (requires authentication)'
+---
+
+<Warning>
+All endpoints on this page require authentication. Include both `X-User-Username` and `X-User-Role` headers in every request. Requests missing either header return a `500` error.
+</Warning>
+
+## POST /api/rooms
+
+Creates a new room and associates it with a motel.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role (e.g. `ADMIN`, `OWNER`), forwarded by the API gateway.
+</ParamField>
+
+**Request body**
+
+<ParamField body="motelId" type="number" required>
+  ID of the motel this room belongs to.
+</ParamField>
+
+<ParamField body="number" type="string" required>
+  Room number or label. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="roomType" type="string" required>
+  Category of the room (e.g. `"Suite"`, `"Standard"`). Maximum 50 characters.
+</ParamField>
+
+<ParamField body="price" type="number" required>
+  Price per night. Must be greater than zero.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="imageUrls" type="string[]">
+  List of image URLs. Up to 15 items, each URL up to 500 characters.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Geographic latitude. Between `-90` and `90`.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Geographic longitude. Between `-180` and `180`.
+</ParamField>
+
+<ParamField body="serviceIds" type="number[]">
+  Optional list of service IDs to associate with the room at creation time.
+</ParamField>
+
+```bash
+curl --request POST \
+  --url https://api.ubik.com/api/rooms \
+  --header 'Content-Type: application/json' \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN' \
+  --data '{
+    "motelId": 10,
+    "number": "201",
+    "roomType": "Deluxe",
+    "price": 120.00,
+    "description": "Deluxe room with city view",
+    "imageUrls": ["https://cdn.ubik.com/rooms/201-a.jpg"],
+    "latitude": 4.6097,
+    "longitude": -74.0817,
+    "serviceIds": [1, 2]
+  }'
+```
+
+**Response** `201 Created` — the created [RoomResponse](/api-reference/rooms/list#roomresponse-schema)
+
+```json
+{
+  "id": 42,
+  "motelId": 10,
+  "number": "201",
+  "roomType": "Deluxe",
+  "price": 120.00,
+  "description": "Deluxe room with city view",
+  "isAvailable": true,
+  "imageUrls": ["https://cdn.ubik.com/rooms/201-a.jpg"],
+  "latitude": 4.6097,
+  "longitude": -74.0817,
+  "motelName": "Motel Ubik Central",
+  "motelAddress": "Calle 12 #5-30",
+  "motelCity": "Bogotá",
+  "motelPhoneNumber": "+57 1 234 5678",
+  "serviceIds": [1, 2]
+}
+```
+
+---
+
+## PUT /api/rooms/\{id\}
+
+Updates an existing room's details.
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the room to update.
+</ParamField>
+
+**Request body**
+
+<ParamField body="number" type="string" required>
+  Room number or label. Maximum 20 characters.
+</ParamField>
+
+<ParamField body="roomType" type="string" required>
+  Category of the room. Maximum 50 characters.
+</ParamField>
+
+<ParamField body="price" type="number" required>
+  Price per night. Must be greater than zero.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="isAvailable" type="boolean" required>
+  Availability status of the room.
+</ParamField>
+
+<ParamField body="imageUrls" type="string[]">
+  List of image URLs. Up to 15 items, each URL up to 500 characters.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Geographic latitude. Between `-90` and `90`.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Geographic longitude. Between `-180` and `180`.
+</ParamField>
+
+<ParamField body="serviceIds" type="number[]">
+  Updated list of service IDs associated with the room.
+</ParamField>
+
+```bash
+curl --request PUT \
+  --url https://api.ubik.com/api/rooms/42 \
+  --header 'Content-Type: application/json' \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN' \
+  --data '{
+    "number": "201",
+    "roomType": "Deluxe",
+    "price": 135.00,
+    "description": "Deluxe room with city view — recently renovated",
+    "isAvailable": true,
+    "imageUrls": ["https://cdn.ubik.com/rooms/201-a.jpg"],
+    "latitude": 4.6097,
+    "longitude": -74.0817,
+    "serviceIds": [1, 2, 4]
+  }'
+```
+
+**Response** `200 OK` — the updated [RoomResponse](/api-reference/rooms/list#roomresponse-schema)
+
+---
+
+## DELETE /api/rooms/\{id\}
+
+Permanently deletes a room.
+
+<Warning>This action is irreversible. Ensure the room has no active reservations before deleting it.</Warning>
+
+**Headers**
+
+<ParamField header="X-User-Username" type="string" required>
+  Authenticated user's username, forwarded by the API gateway.
+</ParamField>
+
+<ParamField header="X-User-Role" type="string" required>
+  Authenticated user's role, forwarded by the API gateway.
+</ParamField>
+
+**Path parameters**
+
+<ParamField path="id" type="number" required>
+  The unique identifier of the room to delete.
+</ParamField>
+
+```bash
+curl --request DELETE \
+  --url https://api.ubik.com/api/rooms/42 \
+  --header 'X-User-Username: maria' \
+  --header 'X-User-Role: ADMIN'
+```
+
+**Response** `204 No Content` — empty body on success

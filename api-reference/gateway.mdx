@@ -1,0 +1,200 @@
+---
+title: 'API gateway'
+description: 'How the Spring Cloud Gateway routes requests and handles authentication'
+---
+
+All client traffic enters through a single Spring Cloud Gateway instance running on port `8080`. The gateway validates JWT tokens, enriches requests with user context headers, and forwards traffic to the appropriate downstream microservice.
+
+## Overview
+
+The gateway is the only service exposed to the public network. Downstream microservices are not directly reachable by clients.
+
+```
+Client → :8080 (gateway) → usermanagement-service:8081
+                          → motel-management-service:8083
+                          → notification-service:8084
+                          → payment-service:8085
+```
+
+## Route configuration
+
+Routes are defined in `application.yml` and evaluated in order. The first matching route wins.
+
+<Warning>
+  Route order is significant. Routes defined earlier take priority. If a more-general route appears before a more-specific one, the specific route will never be reached.
+</Warning>
+
+| # | Route ID | Path predicate | Target service | Filter |
+|---|----------|----------------|----------------|--------|
+| 1 | `motel-management-my-motels` | `/api/auth/motels/my-motels` | `motel-management-service:8083` | `StripPrefix=0` |
+| 2 | `motel-management-auth-motels-userid` | `/api/auth/motels/{userId}` | `motel-management-service:8083` | `StripPrefix=0` |
+| 3 | `userManagement-auth` | `/api/auth/**` | `usermanagement-service:8081` | `StripPrefix=0` |
+| 4 | `userManagement-profile` | `/api/user/**` | `usermanagement-service:8081` | `StripPrefix=0` |
+| 5 | `notificationService` | `/api/notifications/**` | `notificationService:8084` | `StripPrefix=0` |
+| 6 | `motel-management-motels` | `/api/motels/**` | `motel-management-service:8083` | `StripPrefix=0` |
+| 7 | `motel-management-rooms` | `/api/rooms/**` | `motel-management-service:8083` | `StripPrefix=0` |
+| 8 | `motel-management-services` | `/api/services/**` | `motel-management-service:8083` | `StripPrefix=0` |
+| 9 | `motel-reservations` | `/api/reservations/**` | `motel-management-service:8083` | `StripPrefix=0` |
+| 10 | `payment-service` | `/api/payments/**` | `payment-service:8085` | `StripPrefix=0` |
+
+Full `application.yml` route configuration:
+
+```yaml
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: motel-management-my-motels
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/auth/motels/my-motels
+          filters:
+            - StripPrefix=0
+
+        - id: motel-management-auth-motels-userid
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/auth/motels/{userId}
+          filters:
+            - StripPrefix=0
+
+        - id: userManagement-auth
+          uri: http://usermanagement-service:8081
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - StripPrefix=0
+
+        - id: userManagement-profile
+          uri: http://usermanagement-service:8081
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=0
+
+        - id: notificationService
+          uri: http://notificationService:8084
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - StripPrefix=0
+
+        - id: motel-management-motels
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/motels/**
+          filters:
+            - StripPrefix=0
+
+        - id: motel-management-rooms
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/rooms/**
+          filters:
+            - StripPrefix=0
+
+        - id: motel-management-services
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/services/**
+          filters:
+            - StripPrefix=0
+
+        - id: motel-reservations
+          uri: http://motel-management-service:8083
+          predicates:
+            - Path=/api/reservations/**
+          filters:
+            - StripPrefix=0
+
+        - id: payment-service
+          uri: http://payment-service:8085
+          predicates:
+            - Path=/api/payments/**
+          filters:
+            - StripPrefix=0
+```
+
+## Route priority: motel auth routes before `/api/auth/**`
+
+`/api/auth/motels/my-motels` and `/api/auth/motels/{userId}` must be declared **before** the `userManagement-auth` route that matches `/api/auth/**`.
+
+<Warning>
+  If `userManagement-auth` (`/api/auth/**`) were placed before the motel auth routes, all requests to `/api/auth/motels/*` would be forwarded to `usermanagement-service:8081` instead of `motel-management-service:8083`, resulting in 404 errors from the wrong service.
+</Warning>
+
+The ordering rule is: **most specific paths first, wildcard paths last.**
+
+| Route | Pattern | Must come |
+|-------|---------|----------|
+| `motel-management-my-motels` | `/api/auth/motels/my-motels` (exact) | Before `/api/auth/**` |
+| `motel-management-auth-motels-userid` | `/api/auth/motels/{userId}` (path variable) | Before `/api/auth/**` |
+| `userManagement-auth` | `/api/auth/**` (wildcard) | After motel auth routes |
+
+## JWT validation
+
+The gateway validates every JWT before forwarding a request. Downstream services trust the headers injected by the gateway and do not perform their own token validation.
+
+<Steps>
+  <Step title="Extract token">
+    The gateway reads the `Authorization: Bearer <token>` header from the incoming request.
+  </Step>
+  <Step title="Validate signature">
+    The token is verified against the shared `JWT_SECRET`. Expired or tampered tokens are rejected with `401 Unauthorized`.
+  </Step>
+  <Step title="Extract claims">
+    The gateway extracts `sub` (username), `role` (role ID), and `userId` from the token claims.
+  </Step>
+  <Step title="Inject context headers">
+    The gateway mutates the request and adds the following headers before forwarding:
+
+    | Header | JWT claim | Description |
+    |--------|-----------|-------------|
+    | `X-User-Id` | `userId` | Numeric user identifier |
+    | `X-User-Username` | `sub` | Username |
+    | `X-User-Role` | `role` | Role ID used for authorization |
+  </Step>
+  <Step title="Forward request">
+    The enriched request is forwarded to the matching downstream microservice.
+  </Step>
+</Steps>
+
+<Note>
+  `OPTIONS` requests (CORS preflight) bypass JWT validation entirely and are passed through immediately.
+</Note>
+
+## Public vs. protected paths
+
+The security configuration permits some paths without authentication:
+
+| Pattern | Methods | Auth required |
+|---------|---------|---------------|
+| `/api/auth/**` | All | No (login, register, etc.) |
+| `/api/motels/**` | `GET` | No |
+| `/api/rooms/**` | `GET` | No |
+| `/api/services/**` | `GET` | No |
+| `/actuator/**` | All | No |
+| `/api/payments/webhook` | `POST` | No (MercadoPago callback) |
+| All other paths | All | Yes |
+
+<Note>
+  `/api/auth/motels/**` is **not** a public path despite starting with `/api/auth/`. Requests to this prefix require a valid JWT. Only auth endpoints handled by `usermanagement-service` (login, register, password reset) are public.
+</Note>
+
+## Health check
+
+The gateway exposes a health endpoint through Spring Boot Actuator:
+
+```
+GET /actuator/health
+```
+
+Example response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+The gateway's Docker health check polls this endpoint every 30 seconds and allows up to 90 seconds for startup.

@@ -1,0 +1,60 @@
+---
+title: "Send email notification"
+description: "Internal email notification endpoint used by other services"
+---
+
+<Info>
+  This is an internal endpoint called by other Ubik Backend services. It is used by the **Payment Service** and the **Motel Management Service** to send reservation confirmation and payment notification emails to guests.
+</Info>
+
+---
+
+## POST /notifications/email
+
+<Badge color="green">POST</Badge> `/notifications/email`
+
+Sends an email to the specified recipient.
+
+<Note>
+  The base path for this service is `/notifications`, not `/api/notifications`. There is no `/api` prefix on this endpoint.
+</Note>
+
+<Warning>
+  An internal request guard (`X-Internal-Request: true`) exists in the codebase but is currently disabled. The endpoint accepts requests from any caller. Do not expose this service directly to the public internet.
+</Warning>
+
+### Request headers
+
+<ParamField header="X-Internal-Request" type="string">
+  Internal origin marker. Accepted value: `true`. The header check is currently disabled in code, but including it is recommended for forward compatibility.
+</ParamField>
+
+### Request body
+
+<ParamField body="to" type="string" required>
+  Recipient email address. Must be a valid email format.
+</ParamField>
+
+<ParamField body="subject" type="string" required>
+  Subject line of the email. Must not be blank.
+</ParamField>
+
+<ParamField body="message" type="string" required>
+  Body content of the email. Must not be blank.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with an empty body on success.
+
+```bash
+curl --request POST \
+  --url https://notifications.ubik.internal/notifications/email \
+  --header 'Content-Type: application/json' \
+  --header 'X-Internal-Request: true' \
+  --data '{
+    "to": "guest@example.com",
+    "subject": "Your reservation is confirmed",
+    "message": "Dear guest, your reservation UBK-20241201-0042 has been confirmed."
+  }'
+```
