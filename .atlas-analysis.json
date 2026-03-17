@@ -1,0 +1,141 @@
+{
+  "projectType": "saas",
+  "projectName": "Ubik Backend",
+  "projectDescription": "A reactive microservices backend for Ubik, a motel management and booking platform with user authentication, property listings, reservations, notifications, and MercadoPago payment processing.",
+  "theme": "sequoia",
+  "primaryColor": "#6C3FC5",
+  "lightColor": "#EDE9FF",
+  "darkColor": "#2D1A5E",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "architecture"]
+          },
+          {
+            "group": "Authentication",
+            "pages": ["auth/overview", "auth/register", "auth/login", "auth/password-reset", "auth/jwt"]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/docker", "deployment/environment-variables", "deployment/azure"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": ["api-reference/overview", "api-reference/gateway"]
+          },
+          {
+            "group": "Users",
+            "pages": ["api-reference/users/auth", "api-reference/users/profile"]
+          },
+          {
+            "group": "Motels",
+            "pages": [
+              "api-reference/motels/list",
+              "api-reference/motels/manage",
+              "api-reference/motels/admin",
+              "api-reference/motels/images"
+            ]
+          },
+          {
+            "group": "Rooms",
+            "pages": ["api-reference/rooms/list", "api-reference/rooms/manage"]
+          },
+          {
+            "group": "Services",
+            "pages": ["api-reference/services/list", "api-reference/services/manage"]
+          },
+          {
+            "group": "Reservations",
+            "pages": ["api-reference/reservations/create", "api-reference/reservations/manage"]
+          },
+          {
+            "group": "Payments",
+            "pages": ["api-reference/payments/create", "api-reference/payments/webhooks", "api-reference/payments/oauth"]
+          },
+          {
+            "group": "Notifications",
+            "pages": ["api-reference/notifications/email"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Reactive microservices architecture using Spring WebFlux and R2DBC",
+    "API Gateway with JWT-based authentication and role-based access control",
+    "User management with registration, login, and password reset",
+    "Motel and room management with approval workflow for property owners",
+    "Reservation system with check-in/check-out lifecycle management",
+    "MercadoPago payment integration with OAuth and webhook support",
+    "Email notification service for transactional alerts",
+    "Image upload support via Cloudinary for motel listings",
+    "Docker Compose deployment with Azure Flexible Server (MySQL R2DBC)"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/register",
+    "POST /api/auth/login",
+    "POST /api/auth/reset-password-request",
+    "POST /api/auth/reset-password",
+    "GET /api/user",
+    "PUT /api/user",
+    "DELETE /api/user",
+    "GET /api/motels",
+    "GET /api/motels/{id}",
+    "GET /api/motels/city/{city}",
+    "POST /api/motels",
+    "PUT /api/motels/{id}",
+    "DELETE /api/motels/{id}",
+    "GET /api/auth/motels/my-motels",
+    "GET /api/auth/motels/{userId}",
+    "GET /api/admin/motels",
+    "GET /api/admin/motels/pending",
+    "POST /api/admin/motels/{id}/approve",
+    "POST /api/admin/motels/{id}/reject",
+    "PATCH /api/admin/motels/{id}/review",
+    "GET /api/rooms",
+    "GET /api/rooms/{id}",
+    "GET /api/rooms/motel/{motelId}",
+    "GET /api/rooms/motel/{motelId}/available",
+    "POST /api/rooms",
+    "PUT /api/rooms/{id}",
+    "DELETE /api/rooms/{id}",
+    "GET /api/services",
+    "GET /api/services/{id}",
+    "GET /api/services/room/{roomId}",
+    "POST /api/services",
+    "PUT /api/services/{id}",
+    "DELETE /api/services/{id}",
+    "POST /api/services/room/{roomId}/service/{serviceId}",
+    "DELETE /api/services/room/{roomId}/service/{serviceId}",
+    "POST /api/reservations",
+    "GET /api/reservations/{id}",
+    "GET /api/reservations",
+    "GET /api/reservations/room/{roomId}",
+    "GET /api/reservations/user/{userId}",
+    "GET /api/reservations/room/{roomId}/available",
+    "PATCH /api/reservations/{id}/confirm",
+    "PATCH /api/reservations/{id}/cancel",
+    "PATCH /api/reservations/{id}/checkin",
+    "PATCH /api/reservations/{id}/checkout",
+    "DELETE /api/reservations/{id}",
+    "POST /api/payments",
+    "GET /api/payments/{id}",
+    "GET /api/payments/reservation/{reservationId}",
+    "GET /api/payments/user/{userId}",
+    "POST /api/payments/webhook",
+    "POST /api/payments/{id}/refund",
+    "GET /api/payments/oauth/connect/{motelId}",
+    "GET /api/payments/oauth/callback",
+    "DELETE /api/payments/oauth/{motelId}",
+    "POST /notifications/email"
+  ]
+}
